@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup do banco do Dividend Bot
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/dividendo-bot/scripts/backup/backup_banco.sh
+TimeoutStartSec=15min
+Nice=10
