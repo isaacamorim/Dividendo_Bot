@@ -151,6 +151,24 @@ async def test_registrar_tira_da_lista_e_consultar_nao_grava(sessao):
         assert p["data_ex"] not in [x["data_ex"] for x in restantes] and len(restantes) == 1
 
 
+async def test_registro_usa_a_quantidade_informada(sessao):
+    """Comprou mais depois da data-com: o total é o da época, não o de hoje."""
+    async with _como("bia") as bia:
+        await bia.post("/carteira/posicao", json=_pos(qtd=100))
+        await bia.post("/carteira/posicao", json=_pos(dias=60, qtd=50))
+        p = (await _json(bia, "/proventos/carteira"))["nao_registrados"][-1]
+        assert (p["quantidade"], p["quantidade_atual"]) == (100, 150)
+        corpo = {"ticker": "PETR4", "valor_por_acao": 0.5, "data_pagamento": HOJE.isoformat()}
+        com = (await bia.post("/carteira/dividendo", json={**corpo, "quantidade": 100})).json()
+        assert (com["quantidade"], com["total"]) == (100, 50.0)
+        # sem o campo, como a tela da carteira faz: quantidade atual
+        sem = (await bia.post("/carteira/dividendo", json=corpo)).json()
+        assert (sem["quantidade"], sem["total"]) == (150, 75.0)
+        for ruim in (0, -5):
+            r = await bia.post("/carteira/dividendo", json={**corpo, "quantidade": ruim})
+            assert r.status_code == 422
+
+
 async def test_yahoo_fora_nao_derruba(sessao, yahoo):
     yahoo.fora = True
     async with _como("bia") as bia:

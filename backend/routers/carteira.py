@@ -67,8 +67,10 @@ def remover_posicao(pos_id: int, db: Session = Depends(get_db),
 def registrar_dividendo(dados: DividendoCreate, db: Session = Depends(get_db),
                         user: User = Depends(usuario_db)):
     tk = _limpo(dados.ticker)
-    qtd = (db.query(func.coalesce(func.sum(Posicao.quantidade), 0))
-             .filter(Posicao.user_id == user.id, Posicao.ticker == tk).scalar())
+    qtd = dados.quantidade
+    if qtd is None:
+        qtd = (db.query(func.coalesce(func.sum(Posicao.quantidade), 0))
+                 .filter(Posicao.user_id == user.id, Posicao.ticker == tk).scalar())
     total = round(qtd * dados.valor_por_acao, 2)
     d = DividendoRecebido(
         user_id=user.id, ticker=tk, data_pagamento=dados.data_pagamento,

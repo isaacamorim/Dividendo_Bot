@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { ProventoNaoRegistrado } from "@/types/proventos";
 import AtivoLogo from "@/components/AtivoLogo";
 import Button from "@/components/ui/Button";
-import Icon from "@/components/ui/Icon";
 import { Input, rotuloCls } from "@/components/ui/Input";
 import { dataBr, hojeIso, inteiro, lerNumero, reais } from "./formato";
 
@@ -23,6 +22,7 @@ export default function RegistrarProventoModal({
   const dialogo = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState("");
   const [valor, setValor] = useState(String(p.valor_por_acao).replace(".", ","));
+  const [qtd, setQtd] = useState(String(p.quantidade));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -34,11 +34,12 @@ export default function RegistrarProventoModal({
   const v = lerNumero(valor);
   const valorOk = Number.isFinite(v) && v > 0;
   const dataOk = data >= p.data_ex && data <= hojeIso();
-  const mudouQtd = p.quantidade !== p.quantidade_atual;
+  const q = /^\d{1,9}$/.test(qtd.trim()) ? Number(qtd) : 0;
+  const pronto = valorOk && dataOk && q > 0;
 
   async function confirmar(e: FormEvent) {
     e.preventDefault();
-    if (!valorOk || !dataOk || enviando) return;
+    if (!pronto || enviando) return;
     setErro("");
     setEnviando(true);
     try {
@@ -46,7 +47,12 @@ export default function RegistrarProventoModal({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ticker: p.ticker, valor_por_acao: v, data_pagamento: data }),
+        body: JSON.stringify({
+          ticker: p.ticker,
+          valor_por_acao: v,
+          data_pagamento: data,
+          quantidade: q,
+        }),
       });
       if (resp.ok) return onRegistrado();
       setErro(
@@ -112,23 +118,27 @@ export default function RegistrarProventoModal({
           </span>
         </label>
 
-        {mudouQtd && (
-          <p className="flex gap-2 rounded-md bg-wait/10 p-3 text-[13px] text-wait">
-            <Icon name="alert" className="mt-0.5" />
-            <span>
-              Na data-com você tinha {inteiro(p.quantidade)} unidades, mas o registro usa a
-              quantidade atual ({inteiro(p.quantidade_atual)}). O total gravado ficará diferente do
-              que você recebeu.
+        <label className="block">
+          <span className={rotuloCls}>Quantidade na data-com</span>
+          <Input
+            className="w-full"
+            inputMode="numeric"
+            required
+            value={qtd}
+            onChange={(e) => setQtd(e.target.value)}
+          />
+          {p.quantidade !== p.quantidade_atual && (
+            <span className="mt-1.5 block text-xs text-zinc-400">
+              Hoje você tem {inteiro(p.quantidade_atual)}, mas só o que já tinha na data-com dá
+              direito a este provento.
             </span>
-          </p>
-        )}
+          )}
+        </label>
 
         <div className="flex items-baseline justify-between border-t border-line pt-4 tabular-nums">
-          <span className="text-sm text-zinc-400">
-            Total a registrar (× {inteiro(p.quantidade_atual)})
-          </span>
+          <span className="text-sm text-zinc-400">Total a registrar</span>
           <span className="text-lg font-semibold text-zinc-50">
-            {reais(valorOk ? v * p.quantidade_atual : null)}
+            {reais(valorOk && q > 0 ? v * q : null)}
           </span>
         </div>
 
@@ -147,7 +157,7 @@ export default function RegistrarProventoModal({
             variant="primary"
             size="md"
             className="flex-1"
-            disabled={!valorOk || !dataOk || enviando}
+            disabled={!pronto || enviando}
           >
             {enviando ? "Registrando..." : "Confirmar"}
           </Button>
