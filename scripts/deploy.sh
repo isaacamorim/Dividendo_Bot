@@ -26,7 +26,9 @@ echo "--- build ---"
 npm run build
 # Só reinicia se o build passou (set -e garante isso)
 
-echo "--- pm2 restart ---"
-pm2 restart dividendo-bot-front
+echo "--- restart frontend ---"
+systemctl restart dividendo-bot-frontend
+sleep 3
+systemctl is-active dividendo-bot-frontend || exit 1
 
 echo "=== Deploy concluído: $(date) ==="
