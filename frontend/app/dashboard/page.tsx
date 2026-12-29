@@ -19,6 +19,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 const LINKS: { href: string; rotulo: string; icone: IconName; soGestao?: boolean }[] = [
   { href: "/dashboard/historico", rotulo: "Ver histórico", icone: "chart" },
   { href: "/dashboard/carteira", rotulo: "Minha Carteira", icone: "wallet" },
+  { href: "/dashboard/dividendos", rotulo: "Dividendos", icone: "doc" },
   { href: "/dashboard/backtest", rotulo: "Backtest", icone: "pulse" },
   { href: "/dashboard/watchlist", rotulo: "Watchlist", icone: "layers" },
   { href: "/dashboard/usuarios", rotulo: "Usuários", icone: "user", soGestao: true },

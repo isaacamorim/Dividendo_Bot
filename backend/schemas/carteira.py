@@ -3,7 +3,7 @@
 from datetime import date
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PosicaoCreate(BaseModel):
@@ -18,6 +18,8 @@ class DividendoCreate(BaseModel):
     ticker: str
     valor_por_acao: float
     data_pagamento: date
+    # Ações que davam direito ao provento. None = quantidade atual da carteira.
+    quantidade: Optional[int] = Field(default=None, gt=0, le=2_000_000_000)
 
 
 class PosicaoResponse(BaseModel):
