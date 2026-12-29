@@ -23,7 +23,7 @@ from backend.models.snapshot import Snapshot  # noqa: E402
 from backend.models.user import User  # noqa: E402
 from backend.models.watchlist import Watchlist  # noqa: E402
 from backend.security import criar_access_token  # noqa: E402
-from backend.services import comparacao_service, empresa_service, scanner  # noqa: E402
+from backend.services import balancos_service, comparacao_service, empresa_service, scanner  # noqa: E402
 from data import cache as mod_cache  # noqa: E402
 from data import fundamentals, market_data  # noqa: E402
 
@@ -76,7 +76,13 @@ class Yahoo:
                 return pd.Series([1.6], index=pd.DatetimeIndex([ontem]))
 
             def history(self, period, auto_adjust):
-                assert auto_adjust is True
+                if not auto_adjust:                 # cotação de fim de ano, em balancos_service
+                    fonte.downloads.append((tk, "bruto"))
+                    if fonte.fora:
+                        raise ConnectionError("fora")
+                    df = fonte.fechamentos().assign(Dividends=0.0, **{"Stock Splits": 0.0})
+                    df.loc[df.index[::250], "Dividends"] = 1.0
+                    return df
                 fonte.downloads.append((tk, period))
                 if fonte.fora:
                     raise ConnectionError("fora")
@@ -399,3 +405,45 @@ async def test_comparacao_com_fontes_fora(banco, yahoo):
     await _get("/empresa/ZZZZ3/comparacao", status=404)
     await _get("/empresa/TAEE11/comparacao?periodo=3a", status=400)
     await _get("/empresa/TAEE11/comparacao", None, 401)
+
+
+async def test_balancos(banco, yahoo):
+    r = await _get("/empresa/TAEE11/balancos")
+    assert r["disponivel"] and r["avisos"] == [] and len(r["anos"]) >= 10
+    a, u = r["atual"], r["anos"][-1]
+    for periodo in (a, u):
+        assert periodo["receita"] > 1e9 and periodo["cotacao"] and periodo["ebitda"]
+        assert all(periodo["indicadores"][k] for k in ("pl", "pvp", "lpa", "vpa", "ev_ebitda",
+                                                       "dy", "payout", "roe", "margem_liquida"))
+    assert a["cotacao"] == 20.0
+    assert len(r["trimestres"]) == 24 and len(r["checklist"]) == 10
+    assert r["sobre"]["segmento"] and r["acionistas"][0]["total_pct"] > 0
+    antes = len(yahoo.downloads)
+    await _get("/empresa/TAEE11/balancos")
+    assert len(yahoo.downloads) == antes
+
+
+async def test_balancos_sem_yahoo_mostram_o_que_e_da_cvm(banco, yahoo):
+    yahoo.fora = True
+    r = await _get("/empresa/TAEE11/balancos")
+    ind = r["anos"][-1]["indicadores"]
+    assert ind["roe"] and ind["lpa"] is not None and ind["pl"] is None and r["avisos"]
+
+
+async def test_balancos_fii_e_erros(banco, yahoo):
+    r = await _get("/empresa/HGLG11/balancos")
+    assert r["disponivel"] is False and r["anos"] == [] and "Fundos" in r["avisos"][0]
+    for rota in ("balancos", "comunicados"):
+        await _get(f"/empresa/ZZZZ3/{rota}", status=404)
+        await _get(f"/empresa/PETR/{rota}", status=400)
+        await _get(f"/empresa/TAEE11/{rota}", None, 401)
+
+
+async def test_comunicados(banco, yahoo, monkeypatch):
+    cnpj = balancos_service._base()["empresas"]["TAEE"]["cnpj"]
+    item = {"data": "2026-12-01", "categoria": "Fato Relevante", "titulo": "x", "link": "https://x"}
+    monkeypatch.setattr(balancos_service, "_ipe", lambda ano: {cnpj: [item] * 3})
+    r = await _get("/empresa/TAEE11/comunicados?limite=2")
+    assert r == {"ticker": "TAEE11", "comunicados": [item] * 2, "avisos": []}
+    monkeypatch.setattr(balancos_service, "_ipe", lambda ano: {})
+    assert (await _get("/empresa/TAEE11/comunicados"))["avisos"]

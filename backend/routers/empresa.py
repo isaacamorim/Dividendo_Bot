@@ -6,6 +6,9 @@ GET /empresa/{ticker}                 preço, indicadores, valuation, análise, 
 GET /empresa/{ticker}/precos?periodo= série para o gráfico (1m, 6m, 1a, 5a, max) + Ibovespa
 GET /empresa/{ticker}/comparacao?periodo= R$ 1.000 na empresa x CDI, IPCA e índices
                                       (1a, 2a, 5a, 10a)
+GET /empresa/{ticker}/balancos            resultados, histórico de indicadores, checklist,
+                                      acionistas (CVM)
+GET /empresa/{ticker}/comunicados     fatos relevantes e avisos entregues à CVM
 
 Endpoints `def` de propósito: o yfinance é lento e aqui roda no threadpool.
 """
@@ -18,7 +21,7 @@ from data import b3_catalogo
 from backend.db import get_db
 from backend.deps import usuario_db
 from backend.models.user import User
-from backend.services import comparacao_service, empresa_service
+from backend.services import balancos_service, comparacao_service, empresa_service
 
 router = APIRouter(prefix="/empresa", tags=["empresa"])
 
@@ -68,5 +71,24 @@ def comparacao(ticker: str, periodo: str = Query("5a"), db: Session = Depends(ge
     _periodo(periodo, comparacao_service.PERIODOS)
     try:
         return comparacao_service.comparacao(db, tk, periodo)
+    except empresa_service.EmpresaNaoEncontrada:
+        raise _nao_encontrada(tk)
+
+
+@router.get("/{ticker}/balancos")
+def balancos(ticker: str, db: Session = Depends(get_db), user: User = Depends(usuario_db)):
+    tk = _codigo(ticker)
+    try:
+        return balancos_service.balancos(db, tk)
+    except empresa_service.EmpresaNaoEncontrada:
+        raise _nao_encontrada(tk)
+
+
+@router.get("/{ticker}/comunicados")
+def comunicados(ticker: str, limite: int = Query(20, ge=1, le=100),
+                db: Session = Depends(get_db), user: User = Depends(usuario_db)):
+    tk = _codigo(ticker)
+    try:
+        return balancos_service.comunicados(db, tk, limite)
     except empresa_service.EmpresaNaoEncontrada:
         raise _nao_encontrada(tk)
