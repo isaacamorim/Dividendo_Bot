@@ -10,6 +10,7 @@ Nunca levanta exceção — falhas de rede/dados retornam vazio e o chamador dec
 """
 
 import logging
+import time
 
 import pandas as pd
 import yfinance as yf
@@ -18,22 +19,41 @@ from config.settings import MA_CURTA, MA_LONGA
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
-# Cache simples por execução (evita baixar o mesmo histórico 2x no mesmo scan)
+# Evita baixar o mesmo histórico 2x no mesmo scan. Precisa de validade porque a API
+# fica dias no ar e o scan diário roda no mesmo processo.
+# {(ticker, period): (vence_em, DataFrame)}, com vence_em em time.monotonic().
 _cache_hist = {}
+_TTL_PRECO_S = 5 * 60            # períodos em dias ("5d"): preço da carteira e do stop/take
+_TTL_HISTORICO_S = 2 * 60 * 60   # períodos longos: médias, momentum e backtest
+
+
+def _ttl(period: str) -> int:
+    return _TTL_PRECO_S if period.endswith("d") else _TTL_HISTORICO_S
+
+
+def _guardar(chave: tuple, df: pd.DataFrame):
+    agora = time.monotonic()
+    # list(): outra thread da API pode mexer no dict durante a varredura.
+    for velha, (vence_em, _) in list(_cache_hist.items()):
+        if agora >= vence_em:
+            _cache_hist.pop(velha, None)
+    _cache_hist[chave] = (agora + _ttl(chave[1]), df)
 
 
 def get_historico(ticker: str, period: str = "5y") -> pd.DataFrame:
     """Histórico de preços ajustados. DataFrame vazio se falhar."""
     chave = (ticker, period)
-    if chave in _cache_hist:
-        return _cache_hist[chave]
+    guardado = _cache_hist.get(chave)
+    if guardado and time.monotonic() < guardado[0]:
+        return guardado[1]
     try:
         df = yf.Ticker(ticker).history(period=period, auto_adjust=True)
         if df is None:
             df = pd.DataFrame()
     except Exception:
         df = pd.DataFrame()
-    _cache_hist[chave] = df
+    if not df.empty:                 # falha não fica guardada: a próxima chamada tenta de novo
+        _guardar(chave, df)
     return df
 
 
