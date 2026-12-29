@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { WatchlistAtivo, WatchlistResponse } from "@/types";
 import AdicionarEmpresas from "@/components/AdicionarEmpresas";
 import Shell from "@/components/Shell";
-import { Ticker } from "@/components/AtivoLogo";
+import { TickerLink } from "@/components/empresa/LinkEmpresa";
 import Button from "@/components/ui/Button";
 import Carregando from "@/components/ui/Carregando";
 import Icon from "@/components/ui/Icon";
@@ -118,7 +118,7 @@ export default function WatchlistPage() {
             {filtrados.map((a) => (
               <tr key={a.ticker} className={`${trCls} ${a.ativo ? "" : "opacity-50"}`}>
                 <td className="px-2 xl:px-3 py-2">
-                  <Ticker ticker={a.ticker} />
+                  <TickerLink ticker={a.ticker} />
                 </td>
                 <td className="px-2 xl:px-3 py-2 text-zinc-400">{a.nome || "—"}</td>
                 <td className="px-2 xl:px-3 py-2">

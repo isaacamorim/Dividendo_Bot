@@ -1,5 +1,5 @@
 import { AtivoResult } from "@/types";
-import { Ticker } from "@/components/AtivoLogo";
+import { BotaoDetalhes, TickerLink } from "@/components/empresa/LinkEmpresa";
 import { SinalBadge } from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 
@@ -11,7 +11,7 @@ export default function Top5Cards({ resultados }: { resultados: AtivoResult[] })
       {top.map((r) => (
         <Card key={r.ticker} className="tabular-nums sm:!p-4">
           <div className="flex items-center justify-between gap-2">
-            <Ticker ticker={r.ticker} />
+            <TickerLink ticker={r.ticker} />
             <SinalBadge sinal={r.sinal} />
           </div>
           <div className="mt-2 truncate text-xs text-zinc-400" title={r.setor_perfil}>
@@ -27,6 +27,7 @@ export default function Top5Cards({ resultados }: { resultados: AtivoResult[] })
           <div className="mt-0.5 text-xs text-zinc-400">
             div/ano R${r.div_estimado?.toFixed(2) ?? "—"}
           </div>
+          <BotaoDetalhes ticker={r.ticker} className="mt-4 w-full" />
         </Card>
       ))}
     </div>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CarteiraResumo } from "@/types";
 import CarteiraPie from "@/components/CarteiraPie";
 import Shell from "@/components/Shell";
-import { Ticker } from "@/components/AtivoLogo";
+import { TickerLink } from "@/components/empresa/LinkEmpresa";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Carregando from "@/components/ui/Carregando";
@@ -157,7 +157,7 @@ export default function Carteira() {
                 {dados.posicoes.map((p) => (
                   <tr key={p.ticker} className={trCls}>
                     <td className="px-2 xl:px-3 py-2">
-                      <Ticker ticker={p.ticker} />
+                      <TickerLink ticker={p.ticker} />
                     </td>
                     <td className="px-2 xl:px-3 py-2">{p.qtd}</td>
                     <td className="px-2 xl:px-3 py-2">{brl(p.pm)}</td>
@@ -187,7 +187,7 @@ export default function Carteira() {
                     className="painel rounded-brand border border-line bg-surface-2 p-4 tabular-nums"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Ticker ticker={p.ticker} />
+                      <TickerLink ticker={p.ticker} />
                       <span className={`text-sm font-semibold ${corVal(p.rent_total_pct)}`}>
                         Ret. {p.rent_total_pct >= 0 ? "+" : ""}
                         {p.rent_total_pct}%

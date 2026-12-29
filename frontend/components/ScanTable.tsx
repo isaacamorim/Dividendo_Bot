@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AtivoResult, Sinal } from "@/types";
 import GptAnaliseModal from "@/components/GptAnaliseModal";
-import { Ticker } from "@/components/AtivoLogo";
+import { BotaoDetalhes, TickerLink } from "@/components/empresa/LinkEmpresa";
 import { SinalBadge } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented";
@@ -13,6 +13,8 @@ type Col = keyof AtivoResult;
 type Filtro = "TODOS" | Sinal;
 
 const num = (v: number | null, d = 2) => (v == null ? "—" : v.toFixed(d));
+// Células mais justas que o padrão: são 13 colunas e precisam caber em 1280px.
+const thJusto = `${thCls} xl:!px-2`;
 const truncar = (s: string, n = 14) => (s.length > n ? s.slice(0, n) + "…" : s);
 
 const COLS: { key: Col; label: string; sortable?: boolean }[] = [
@@ -86,7 +88,7 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
                 <th
                   key={c.key}
                   onClick={podeOrdenar ? () => sort(c.key) : undefined}
-                  className={`${thCls} ${
+                  className={`${thJusto} ${
                     podeOrdenar ? "cursor-pointer select-none hover:!text-zinc-100" : ""
                   }`}
                 >
@@ -95,48 +97,51 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
                 </th>
               );
             })}
-            <th className={thCls}>IA</th>
+            <th className={thJusto}>Análise</th>
           </>
         }
       >
         {dados.map((r) => (
           <tr key={r.ticker} className={trCls}>
-            <td className="px-2 xl:px-3 py-2">
-              <Ticker ticker={r.ticker} />
+            <td className="px-2 py-2">
+              <TickerLink ticker={r.ticker} />
             </td>
-            <td className="px-2 xl:px-3 py-2 text-zinc-400" title={r.setor_perfil}>
+            <td className="px-2 py-2 text-zinc-400" title={r.setor_perfil}>
               {truncar(r.setor_perfil)}
             </td>
-            <td className="px-2 xl:px-3 py-2">R${num(r.preco)}</td>
+            <td className="px-2 py-2">R${num(r.preco)}</td>
             <td
-              className={`px-2 xl:px-3 py-2 ${
+              className={`px-2 py-2 ${
                 r.ma200 == null ? "" : (r.preco ?? 0) >= r.ma200 ? "text-up" : "text-down"
               }`}
             >
               {r.ma200 == null ? "—" : `R$${r.ma200.toFixed(2)}`}
             </td>
-            <td className="px-2 xl:px-3 py-2">R${num(r.preco_justo)}</td>
-            <td className={`px-2 xl:px-3 py-2 ${(r.upside ?? 0) >= 0 ? "text-up" : "text-down"}`}>
+            <td className="px-2 py-2">R${num(r.preco_justo)}</td>
+            <td className={`px-2 py-2 ${(r.upside ?? 0) >= 0 ? "text-up" : "text-down"}`}>
               {r.upside == null ? "—" : `${r.upside > 0 ? "+" : ""}${r.upside.toFixed(0)}%`}
             </td>
-            <td className="px-2 xl:px-3 py-2">{num(r.dy, 1)}%</td>
-            <td className="px-2 xl:px-3 py-2">
+            <td className="px-2 py-2">{num(r.dy, 1)}%</td>
+            <td className="px-2 py-2">
               {r.div_estimado == null
                 ? "—"
                 : r.frequencia === "mensal"
                   ? `R$${(r.div_estimado / 12).toFixed(2)}/mês`
                   : `R$${r.div_estimado.toFixed(2)}/ano`}
             </td>
-            <td className="px-2 xl:px-3 py-2">{num(r.roe, 1)}%</td>
-            <td className="px-2 xl:px-3 py-2">{num(r.pl, 1)}</td>
-            <td className="px-2 xl:px-3 py-2 font-semibold text-zinc-50">{num(r.score, 1)}</td>
-            <td className="px-2 xl:px-3 py-2">
+            <td className="px-2 py-2">{num(r.roe, 1)}%</td>
+            <td className="px-2 py-2">{num(r.pl, 1)}</td>
+            <td className="px-2 py-2 font-semibold text-zinc-50">{num(r.score, 1)}</td>
+            <td className="px-2 py-2">
               <SinalBadge sinal={r.sinal} />
             </td>
-            <td className="px-2 xl:px-3 py-2">
-              <Button icon="spark" onClick={() => setGptTicker(r.ticker)} title="Análise com IA">
-                GPT
-              </Button>
+            <td className="px-2 py-2">
+              <div className="flex gap-1.5">
+                <BotaoDetalhes ticker={r.ticker} />
+                <Button icon="spark" onClick={() => setGptTicker(r.ticker)} title="Análise com IA">
+                  GPT
+                </Button>
+              </div>
             </td>
           </tr>
         ))}
@@ -152,7 +157,7 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
             {/* Linha 1: Ticker · Setor · Sinal */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <Ticker ticker={r.ticker} />
+                <TickerLink ticker={r.ticker} />
                 <span className="truncate text-xs text-zinc-400" title={r.setor_perfil}>
                   {truncar(r.setor_perfil)}
                 </span>
@@ -197,10 +202,13 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
               <span>Div: {divFmt(r)}</span>
             </div>
 
-            {/* Linha 5: botão GPT full-width, 44px */}
-            <Button icon="spark" onClick={() => setGptTicker(r.ticker)} className="mt-4 w-full">
-              Análise GPT
-            </Button>
+            {/* Linha 5: Detalhes · GPT, 44px */}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <BotaoDetalhes ticker={r.ticker} />
+              <Button icon="spark" onClick={() => setGptTicker(r.ticker)}>
+                Análise GPT
+              </Button>
+            </div>
           </div>
         ))}
       </div>
