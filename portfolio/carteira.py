@@ -159,8 +159,9 @@ class Carteira:
 
         if not pos:
             return {"posicoes": [], "total_investido": 0,
-                    "total_atual": 0, "rentabilidade_pct": 0,
-                    "total_dividendos": 0}
+                    "total_atual": 0, "lucro_capital": 0,
+                    "rentabilidade_pct": 0, "total_dividendos": 0,
+                    "rent_total_pct": 0}
 
         total_investido  = 0.0
         total_atual      = 0.0
