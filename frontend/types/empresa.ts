@@ -172,3 +172,82 @@ export interface ComparacaoResponse {
   series: SerieComparacao[];
   avisos: string[] | null;
 }
+
+/** Balanços entregues à CVM. Valores em R$; null é sem dado, nunca zero. */
+export interface ValoresBalanco {
+  receita: Num;
+  lucro_bruto: Num;
+  ebitda: Num;
+  ebit: Num;
+  lucro: Num;
+  lucro_controlador: Num;
+  fco: Num;
+  fci: Num;
+  fcf: Num;
+  proventos_pagos: Num;
+  ativos: Num;
+  ativo_circulante: Num;
+  patrimonio: Num;
+  divida_bruta: Num;
+  caixa: Num;
+  divida_liquida: Num;
+  cotacao: Num;
+}
+
+export type ChaveIndicador =
+  | "pl" | "pvp" | "psr" | "ev_ebitda" | "ev_ebit" | "p_ebitda" | "p_ebit" | "p_ativo"
+  | "lpa" | "vpa" | "dy" | "payout"
+  | "margem_bruta" | "margem_ebitda" | "margem_ebit" | "margem_liquida"
+  | "giro_ativos" | "roe" | "roa" | "roic"
+  | "divida_liquida_ebitda" | "divida_liquida_ebit" | "divida_liquida_patrimonio"
+  | "divida_bruta_patrimonio" | "patrimonio_ativos" | "passivos_ativos" | "liquidez_corrente";
+
+export interface BalancoAtual extends ValoresBalanco {
+  fim: string;
+  indicadores: Partial<Record<ChaveIndicador, Num>>;
+}
+
+export interface BalancoAno extends BalancoAtual {
+  ano: number;
+  crescimento_receita_5a: Num;
+  crescimento_lucro_5a: Num;
+}
+
+export interface BalancoTrimestre {
+  /** "2026T3" */
+  trimestre: string;
+  fim: string;
+  receita: Num;
+  ebitda: Num;
+  ebit: Num;
+  lucro: Num;
+  margem_liquida: Num;
+}
+
+export interface BalancosResponse {
+  ticker: string;
+  /** false em FII e em poucos papéis. */
+  disponivel: boolean;
+  atualizado_ate: string | null;
+  avisos: string[] | null;
+  atual: BalancoAtual | null;
+  anos: BalancoAno[];
+  trimestres: BalancoTrimestre[];
+  checklist: { id: string; texto: string; ok: boolean | null; detalhe: string | null }[];
+  sobre: {
+    cnpj: string | null;
+    segmento: string | null;
+    na_bolsa_desde: string | null;
+    acoes: Num;
+    free_float: Num;
+    acionistas_pf: Num;
+    liquidez_diaria: Num;
+  } | null;
+  acionistas: { nome: string; on_pct: Num; pn_pct: Num; total_pct: Num }[];
+}
+
+export interface ComunicadosResponse {
+  ticker: string;
+  comunicados: { data: string; categoria: string | null; titulo: string; link: string | null }[];
+  avisos: string[] | null;
+}

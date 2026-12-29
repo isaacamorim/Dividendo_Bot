@@ -1,4 +1,4 @@
-import { Empresa } from "@/types/empresa";
+import { BalancoAtual, Empresa } from "@/types/empresa";
 import Card from "@/components/ui/Card";
 import Barra from "./Barra";
 import { brlCompacto, pct } from "./formato";
@@ -41,8 +41,29 @@ function BlocoBarras({
 
 /** Resultado, margens e dívida em barras. Bloco sem dado some: banco não tem dívida
  *  comparável e FII não tem margem. */
-export default function NegocioCards({ empresa }: { empresa: Empresa }) {
-  const x = empresa.indicadores_extras;
+export default function NegocioCards({
+  empresa,
+  atual,
+}: {
+  empresa: Empresa;
+  /** Últimos 12 meses pela CVM. Quando existe, vale no lugar dos dados do Yahoo: as duas
+   *  fontes medem receita e dívida de jeitos diferentes, e misturar confundiria. */
+  atual: BalancoAtual | null | undefined;
+}) {
+  const x = atual
+    ? {
+        receita_12m: atual.receita,
+        ebitda_12m: atual.ebitda,
+        lucro_12m: atual.lucro,
+        margem_bruta: atual.indicadores.margem_bruta,
+        margem_ebitda: atual.indicadores.margem_ebitda,
+        margem_operacional: atual.indicadores.margem_ebit,
+        margem_liquida: atual.indicadores.margem_liquida,
+        divida_bruta: atual.divida_bruta,
+        caixa: atual.caixa,
+        divida_liquida: atual.divida_liquida,
+      }
+    : empresa.indicadores_extras;
   if (!x) return null;
   const devendo = x.divida_bruta != null && x.divida_bruta > 0;
   return (
@@ -76,7 +97,7 @@ export default function NegocioCards({ empresa }: { empresa: Empresa }) {
           { rotulo: "Operacional", valor: x.margem_operacional },
           { rotulo: "Líquida", valor: x.margem_liquida },
         ]}
-        nota="Quanto sobra de cada R$ 100 de receita em cada etapa, do custo de produzir (bruta) até o lucro final (líquida)."
+        nota="Quanto sobra de cada R$ 100 de receita em cada etapa das contas, até o lucro final (margem líquida)."
       />
       {devendo && (
         <BlocoBarras

@@ -108,6 +108,8 @@ function tecnicos(e: Empresa): Item[] {
   ];
 }
 
+const TAMANHO = "Tamanho e liquidez";
+
 /** Complementares, por assunto. Só entra o que a API mandou preenchido. */
 function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
   const x = e.indicadores_extras;
@@ -169,7 +171,7 @@ function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
       ],
     },
     {
-      titulo: "Tamanho e liquidez",
+      titulo: TAMANHO,
       itens: [
         {
           nome: "Valor de mercado",
@@ -207,7 +209,14 @@ function Lista({ itens }: { itens: Item[] }) {
   );
 }
 
-export default function IndicadoresCard({ empresa }: { empresa: Empresa }) {
+export default function IndicadoresCard({
+  empresa,
+  temBalancos,
+}: {
+  empresa: Empresa;
+  /** Com balanços da CVM, margens, dívida e múltiplos aparecem no histórico, não aqui. */
+  temBalancos: boolean;
+}) {
   const [todos, setTodos] = useState(false);
 
   // Em fundos, muito indicador de empresa não se aplica: só entra o que veio preenchido,
@@ -221,7 +230,7 @@ export default function IndicadoresCard({ empresa }: { empresa: Empresa }) {
       .sort((a, b) => secundario(a) - secundario(b));
   }
   const grupos = [
-    ...complementares(empresa),
+    ...complementares(empresa).filter((g) => !temBalancos || g.titulo === TAMANHO),
     { titulo: "Comportamento do preço", itens: tecnicos(empresa) },
   ]
     .map((g) => ({ ...g, itens: g.itens.filter((i) => i.valor !== VAZIO) }))
