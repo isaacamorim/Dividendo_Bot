@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from analysis.dividend_analysis import analisar_ativo
 from config.settings import WATCHLIST_COMPLETA
 from data import market_data
-from data.fundamentals import get_fundamentos
+from data.fundamentals import com_preco_recente, get_fundamentos
 from data.market_data import get_dados_tecnicos_completos, get_preco_atual
 
 from backend.models.snapshot import Snapshot
@@ -33,8 +33,7 @@ _CAMPOS_UPSERT = (
 def _analisar_ticker(ticker_sa: str, label_watchlist: str = None):
     fund = get_fundamentos(ticker_sa)
     tec = get_dados_tecnicos_completos(ticker_sa) or {}
-    if not fund.get("preco"):
-        fund["preco"] = get_preco_atual(ticker_sa)
+    fund = com_preco_recente(fund, get_preco_atual(ticker_sa), tec.get("preco"))
     for campo in ("eps_growth", "beta", "momentum_12m", "momentum_3m"):
         if tec.get(campo) is not None and fund.get(campo) is None:
             fund[campo] = tec[campo]

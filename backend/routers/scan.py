@@ -88,8 +88,9 @@ def analisar_gpt(ticker: str, db: Session = Depends(get_db)):
     # P/VP e beta não ficam no snapshot — vêm dos fundamentos (best-effort).
     fund = {}
     try:
-        from data.fundamentals import get_fundamentos
-        fund = get_fundamentos(tk + ".SA") or {}
+        from data.fundamentals import com_preco_recente, get_fundamentos
+        # P/VP na mesma base de preço do snapshot.
+        fund = com_preco_recente(get_fundamentos(tk + ".SA") or {}, _f(snap.preco))
     except Exception:                               # noqa: BLE001
         fund = {}
 

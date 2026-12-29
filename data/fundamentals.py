@@ -11,6 +11,7 @@ este módulo normaliza e, na dúvida, devolve None (o score renormaliza).
 """
 
 import logging
+import math
 
 import pandas as pd
 import yfinance as yf
@@ -36,11 +37,42 @@ def _pct_norm(valor, limite_pct: float):
     return round(v, 1)
 
 
+def _preco_valido(preco) -> bool:
+    # O último fechamento do Yahoo às vezes vem NaN, que passaria num `if preco`.
+    return preco is not None and math.isfinite(preco) and preco > 0
+
+
+def com_preco_recente(fund: dict, *candidatos) -> dict:
+    """Cópia de fund com o primeiro preço válido entre os candidatos.
+
+    Os fundamentos ficam 24h em cache, preço incluso. Trocar só o preço deixaria
+    dy/pl/pvp presos ao antigo (e com eles o DPS e o VPA que o valuation deduz),
+    então os três são reajustados na mesma proporção. Sem candidato válido,
+    mantém tudo como veio.
+    """
+    novo = next((float(p) for p in candidatos if _preco_valido(p)), None)
+    if novo is None:
+        return fund
+    atual = dict(fund, preco=round(novo, 2))
+    antigo = fund.get("preco")
+    if not _preco_valido(antigo):
+        return atual
+    fator = novo / antigo
+    if fund.get("dy") is not None:
+        atual["dy"] = round(fund["dy"] / fator, 1)
+    if fund.get("pl") is not None:
+        atual["pl"] = round(fund["pl"] * fator, 1)
+    if fund.get("pvp") is not None:
+        atual["pvp"] = round(fund["pvp"] * fator, 2)
+    return validar_fundamentos(atual, fund.get("ticker") or "?")
+
+
 def get_fundamentos(ticker: str, usar_cache: bool = True) -> dict:
     """Coleta e normaliza fundamentos. Nunca levanta exceção.
 
     Checa o cache local antes de bater no yfinance; só grava no cache
     resultados válidos (com preço), pra não persistir falha transitória.
+    O preço pode ter até 24h: quem decide com ele passa por com_preco_recente().
     """
     t_limpo = ticker.upper().replace(".SA", "")
 
