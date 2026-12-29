@@ -109,14 +109,20 @@ function Precos({ d }: { d: PrecosResponse }) {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Alternar ligado={ligadas.ma50} disponivel={tem("ma50")} onClick={() => alternar("ma50")}>
-          <Amostra cor={COR_MA50} /> Média 50<span className="max-sm:sr-only"> dias</span>
+          <Amostra cor={COR_MA50} />
+          <span>
+            Média 50<span className="max-sm:sr-only"> dias</span>
+          </span>
         </Alternar>
         <Alternar
           ligado={ligadas.ma200}
           disponivel={tem("ma200")}
           onClick={() => alternar("ma200")}
         >
-          <Amostra cor={COR.referencia} tracejada /> Média 200<span className="max-sm:sr-only"> dias</span>
+          <Amostra cor={COR.referencia} tracejada />
+          <span>
+            Média 200<span className="max-sm:sr-only"> dias</span>
+          </span>
         </Alternar>
         <Alternar
           ligado={ligadas.volume}
