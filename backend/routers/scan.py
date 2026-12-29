@@ -81,7 +81,7 @@ def analisar_gpt(ticker: str, db: Session = Depends(get_db)):
     snap = (db.query(Snapshot).filter(Snapshot.ticker == tk)
               .order_by(Snapshot.data.desc()).first())
     if not snap:
-        return {"disponivel": False}
+        return {"disponivel": False, "motivo": "sem_dados"}
 
     # P/VP e beta não ficam no snapshot — vêm dos fundamentos (best-effort).
     fund = {}
@@ -116,10 +116,10 @@ def analisar_gpt(ticker: str, db: Session = Depends(get_db)):
         },
     }
 
-    from backend.services.gpt_analyst import analisar_ativo_gpt
-    analise = analisar_ativo_gpt(resultado)
+    from backend.services.gpt_analyst import analisar_com_motivo
+    analise, motivo = analisar_com_motivo(resultado)
     if analise is None:
-        return {"disponivel": False}
+        return {"disponivel": False, "motivo": motivo}
     return {"disponivel": True, "ticker": tk, "analise": analise}
 
 

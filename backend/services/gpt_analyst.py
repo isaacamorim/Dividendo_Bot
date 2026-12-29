@@ -4,7 +4,8 @@ backend/services/gpt_analyst.py — Análise qualitativa de um ativo via GPT.
 Recebe o dict de analisar_ativo() e devolve um parecer curto em JSON
 (resumo, pontos_fortes, riscos, recomendacao, confianca). É best-effort:
 qualquer falha (sem chave, timeout, JSON inválido) devolve None — o resto
-do sistema segue sem GPT.
+do sistema segue sem GPT. analisar_com_motivo() devolve também o porquê da
+falha; as que dependem do dono (crédito, chave) geram aviso por email.
 
 Cache em memória por (ticker, dia): não reanalisa o mesmo ativo no mesmo dia;
 limpa sozinho na virada do dia.
@@ -32,6 +33,27 @@ _SYSTEM = (
     "markdown, sem explicações fora do JSON. Seja direto e objetivo. Use português "
     "brasileiro. Foque em dividendos e valor de longo prazo."
 )
+
+# Falhas que só o dono resolve → aviso por email (1x/dia cada).
+_ACAO_DO_DONO = {
+    "sem_credito": (
+        "sem crédito na OpenAI",
+        "A conta da OpenAI está sem crédito, e a análise GPT parou.\n\n"
+        "Adicione crédito em:\n"
+        "https://platform.openai.com/settings/organization/billing/",
+    ),
+    "chave_invalida": (
+        "chave da OpenAI recusada",
+        "A OpenAI recusou a chave (OPENAI_API_KEY), e a análise GPT parou.\n\n"
+        "Gere outra em https://platform.openai.com/account/api-keys, troque no "
+        ".env do servidor e reinicie o dividendo-bot-api.",
+    ),
+    "sem_chave": (
+        "chave da OpenAI não configurada",
+        "A variável OPENAI_API_KEY não está no .env do servidor, e a análise "
+        "GPT parou.",
+    ),
+}
 
 # Cache simples em memória: {f"{ticker}_{iso}": parecer}
 _cache: dict = {}
@@ -133,21 +155,49 @@ def _normalizar(dados: dict) -> dict:
     }
 
 
+def _motivo_da_excecao(e: Exception) -> str:
+    """Traduz o erro do SDK da OpenAI em um motivo curto e estável."""
+    status = getattr(e, "status_code", None)
+    texto = f"{getattr(e, 'code', '')} {getattr(e, 'type', '')} {e}".lower()
+    if any(t in texto for t in ("insufficient_quota", "credit_balance", "billing_hard_limit")):
+        return "sem_credito"
+    if status == 401:
+        return "chave_invalida"
+    if status == 429:
+        return "limite"
+    if "timeout" in type(e).__name__.lower():
+        return "timeout"
+    return "erro"
+
+
+def _falha(motivo: str) -> tuple:
+    if motivo in _ACAO_DO_DONO:
+        from backend.services.email_service import avisar_uma_vez_por_dia
+        assunto, corpo = _ACAO_DO_DONO[motivo]
+        avisar_uma_vez_por_dia(f"gpt_{motivo}", f"[Dividend Bot] {assunto}", corpo)
+    return None, motivo
+
+
 def analisar_ativo_gpt(resultado: dict) -> Optional[dict]:
     """Parecer do GPT para um ativo. Devolve None em qualquer falha."""
+    return analisar_com_motivo(resultado)[0]
+
+
+def analisar_com_motivo(resultado: dict) -> tuple:
+    """(parecer, None) se deu certo; (None, motivo) se falhou."""
     ticker = (resultado.get("ticker") or "").upper()
     if not ticker:
-        return None
+        return None, "erro"
 
     _limpar_cache_se_novo_dia()
     chave = f"{ticker}_{date.today().isoformat()}"
     if chave in _cache:
-        return _cache[chave]
+        return _cache[chave], None
 
     client = _client()
     if client is None:
         logger.warning("GPT indisponivel (sem OPENAI_API_KEY ou SDK)")
-        return None
+        return _falha("erro" if os.getenv("OPENAI_API_KEY") else "sem_chave")
 
     try:
         resp = client.chat.completions.create(
@@ -163,13 +213,13 @@ def analisar_ativo_gpt(resultado: dict) -> Optional[dict]:
         conteudo = resp.choices[0].message.content
     except Exception as e:                          # noqa: BLE001
         logger.warning("chamada GPT falhou (%s): %s", ticker, e)
-        return None
+        return _falha(_motivo_da_excecao(e))
 
     dados = _extrair_json(conteudo or "")
     if not dados:
         logger.warning("GPT devolveu JSON invalido (%s)", ticker)
-        return None
+        return None, "erro"
 
     parecer = _normalizar(dados)
     _cache[chave] = parecer
-    return parecer
+    return parecer, None

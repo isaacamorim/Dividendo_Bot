@@ -154,6 +154,7 @@ export interface GptAnalise {
 
 export interface GptResponse {
   disponivel: boolean;
+  motivo?: string;
   ticker?: string;
   analise?: GptAnalise;
 }
