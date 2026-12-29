@@ -2,8 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { WatchlistAtivo, WatchlistResponse, WatchlistValidacao } from "@/types";
+import Shell from "@/components/Shell";
+import { Ticker } from "@/components/AtivoLogo";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Carregando from "@/components/ui/Carregando";
+import Icon from "@/components/ui/Icon";
+import { Input, Select, rotuloCls } from "@/components/ui/Input";
+import Segmented from "@/components/ui/Segmented";
+import Table, { trCls } from "@/components/ui/Table";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -141,7 +149,8 @@ export default function WatchlistPage() {
   }
 
   async function remover(ticker: string) {
-    if (!confirm(`Remover ${ticker} da watchlist? (soft delete — o histórico é preservado)`)) return;
+    if (!confirm(`Remover ${ticker} da watchlist? (soft delete — o histórico é preservado)`))
+      return;
     try {
       await fetch(`${API}/watchlist/${ticker}`, { method: "DELETE", credentials: "include" });
       await carregar();
@@ -158,54 +167,36 @@ export default function WatchlistPage() {
     return true;
   });
 
-  const corMsg =
-    msg?.tipo === "ok" ? "text-emerald-400" : msg?.tipo === "warn" ? "text-amber-400" : "text-red-400";
+  const corMsg = msg?.tipo === "ok" ? "text-up" : msg?.tipo === "warn" ? "text-wait" : "text-down";
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-bold">⚙️ Gestão da Watchlist</h1>
-        <Link
-          href="/dashboard"
-          className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-        >
-          ← Dashboard
-        </Link>
-      </header>
-
+    <Shell titulo="Gestão da Watchlist">
       {/* SEÇÃO 1 — Adicionar ativo */}
-      <section className="mb-8 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">
-          Adicionar ativo
-        </h2>
+      <Card titulo="Adicionar ativo">
         <div className="flex gap-2">
-          <input
+          <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && verificar()}
             placeholder="Código do ativo (ex: PETR4 ou PETR4.SA)"
-            className="min-h-[44px] flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:min-h-0"
+            className="min-w-0 flex-1"
           />
-          <button
-            onClick={verificar}
-            disabled={validando || !input.trim()}
-            className="min-h-[44px] rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-white disabled:opacity-50 sm:min-h-0"
-          >
+          <Button size="md" onClick={verificar} disabled={validando || !input.trim()}>
             {validando ? "Verificando..." : "Verificar"}
-          </button>
+          </Button>
         </div>
 
         {msg && <p className={`mt-3 text-sm ${corMsg}`}>{msg.texto}</p>}
 
         {validacao?.valido && (
-          <div className="mt-4 space-y-3 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+          <div className="mt-4 space-y-4 border-t border-line pt-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Setor / Perfil</label>
-                <select
+                <label className={rotuloCls}>Setor / Perfil</label>
+                <Select
                   value={setorSel}
                   onChange={(e) => setSetorSel(e.target.value)}
-                  className="min-h-[44px] w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:min-h-0"
+                  className="w-full"
                 >
                   {setorSel && !perfis.includes(setorSel) && (
                     <option value={setorSel}>{setorSel}</option>
@@ -215,150 +206,120 @@ export default function WatchlistPage() {
                       {p}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Nota (opcional)</label>
-                <input
+                <label className={rotuloCls}>Nota (opcional)</label>
+                <Input
                   value={nota}
                   onChange={(e) => setNota(e.target.value)}
                   placeholder="Ex: tese de dividendos"
-                  className="min-h-[44px] w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:min-h-0"
+                  className="w-full"
                 />
               </div>
             </div>
-            <button
-              onClick={adicionar}
-              disabled={adicionando}
-              className="min-h-[44px] rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 sm:min-h-0"
-            >
+            <Button variant="primary" size="md" onClick={adicionar} disabled={adicionando}>
               {adicionando ? "Adicionando..." : "Adicionar à watchlist"}
-            </button>
+            </Button>
           </div>
         )}
-      </section>
+      </Card>
 
       {/* SEÇÃO 2 — Ativos monitorados */}
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-400">
-            Ativos monitorados
-          </h2>
-          <div className="flex gap-2">
-            {(["TODOS", "ACOES", "FIIS", "INATIVOS"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFiltro(f)}
-                className={`min-h-[44px] rounded-lg px-3 py-1 text-xs sm:min-h-0 ${
-                  filtro === f ? "bg-zinc-100 text-zinc-900" : "bg-zinc-800 text-zinc-300"
-                }`}
-              >
-                {f === "ACOES" ? "Ações" : f === "FIIS" ? "FIIs" : f === "INATIVOS" ? "Inativos" : "Todos"}
-              </button>
-            ))}
-          </div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="eyebrow">Ativos monitorados</h2>
+          <Segmented
+            rotulo="Filtrar ativos"
+            valor={filtro}
+            onChange={setFiltro}
+            opcoes={[
+              ["TODOS", "Todos"],
+              ["ACOES", "Ações"],
+              ["FIIS", "FIIs"],
+              ["INATIVOS", "Inativos"],
+            ]}
+          />
         </div>
 
         {carregando ? (
-          <div className="animate-pulse text-zinc-500">Carregando...</div>
+          <Carregando texto="Carregando..." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-800">
-            <table className="w-full text-sm">
-              <thead className="bg-zinc-900 text-zinc-400">
-                <tr>
-                  {["Ticker", "Nome", "Setor/Perfil", "Adicionado", "Nota", "Ações"].map((h) => (
-                    <th key={h} className="px-3 py-2 text-left">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtrados.map((a) => (
-                  <tr
-                    key={a.ticker}
-                    className={`border-t border-zinc-800 ${a.ativo ? "" : "opacity-50"}`}
-                  >
-                    <td className="px-3 py-2 font-medium">{a.ticker}</td>
-                    <td className="px-3 py-2 text-zinc-400">{a.nome || "—"}</td>
-                    <td className="px-3 py-2">
-                      {editando === a.ticker ? (
-                        <select
-                          value={editSetor}
-                          onChange={(e) => setEditSetor(e.target.value)}
-                          className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs"
+          <Table colunas={["Ticker", "Nome", "Setor/Perfil", "Adicionado", "Nota", "Ações"]}>
+            {filtrados.map((a) => (
+              <tr key={a.ticker} className={`${trCls} ${a.ativo ? "" : "opacity-50"}`}>
+                <td className="px-2 xl:px-3 py-2">
+                  <Ticker ticker={a.ticker} />
+                </td>
+                <td className="px-2 xl:px-3 py-2 text-zinc-400">{a.nome || "—"}</td>
+                <td className="px-2 xl:px-3 py-2">
+                  {editando === a.ticker ? (
+                    <Select value={editSetor} onChange={(e) => setEditSetor(e.target.value)}>
+                      {editSetor && !perfis.includes(editSetor) && (
+                        <option value={editSetor}>{editSetor}</option>
+                      )}
+                      {perfis.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    a.setor_perfil || "—"
+                  )}
+                </td>
+                <td className="px-2 xl:px-3 py-2 text-zinc-400">{dataFmt(a.adicionado_em)}</td>
+                <td className="px-2 xl:px-3 py-2 text-zinc-400" title={a.nota || ""}>
+                  {a.nota ? (a.nota.length > 20 ? a.nota.slice(0, 20) + "…" : a.nota) : "—"}
+                </td>
+                <td className="px-2 xl:px-3 py-2">
+                  {editando === a.ticker ? (
+                    <div className="flex gap-1">
+                      <Button variant="primary" onClick={() => salvarEdicao(a.ticker)}>
+                        Salvar
+                      </Button>
+                      <Button variant="ghost" onClick={() => setEditando(null)}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setEditando(a.ticker);
+                          setEditSetor(a.setor_perfil || "");
+                        }}
+                        title="Editar setor/perfil"
+                        aria-label={`Editar ${a.ticker}`}
+                      >
+                        <Icon name="pencil" />
+                      </Button>
+                      {a.ativo && (
+                        <Button
+                          variant="danger"
+                          onClick={() => remover(a.ticker)}
+                          title="Remover"
+                          aria-label={`Remover ${a.ticker}`}
                         >
-                          {editSetor && !perfis.includes(editSetor) && (
-                            <option value={editSetor}>{editSetor}</option>
-                          )}
-                          {perfis.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        a.setor_perfil || "—"
+                          <Icon name="trash" />
+                        </Button>
                       )}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-400">{dataFmt(a.adicionado_em)}</td>
-                    <td className="px-3 py-2 text-zinc-400" title={a.nota || ""}>
-                      {a.nota ? (a.nota.length > 20 ? a.nota.slice(0, 20) + "…" : a.nota) : "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      {editando === a.ticker ? (
-                        <div className="flex gap-1">
-                          <button
-                            onClick={() => salvarEdicao(a.ticker)}
-                            className="rounded bg-emerald-600 px-2 py-1 text-xs text-white hover:bg-emerald-500"
-                          >
-                            Salvar
-                          </button>
-                          <button
-                            onClick={() => setEditando(null)}
-                            className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => {
-                              setEditando(a.ticker);
-                              setEditSetor(a.setor_perfil || "");
-                            }}
-                            title="Editar setor/perfil"
-                            className="rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
-                          >
-                            ✏️
-                          </button>
-                          {a.ativo && (
-                            <button
-                              onClick={() => remover(a.ticker)}
-                              title="Remover"
-                              className="rounded bg-zinc-800 px-2 py-1 text-xs text-red-400 hover:bg-zinc-700"
-                            >
-                              🗑️
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {filtrados.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-zinc-500">
-                      Nenhum ativo neste filtro.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {filtrados.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-2 xl:px-3 py-8 text-center text-zinc-400">
+                  Nenhum ativo neste filtro.
+                </td>
+              </tr>
+            )}
+          </Table>
         )}
       </section>
-    </main>
+    </Shell>
   );
 }

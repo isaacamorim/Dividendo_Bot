@@ -9,12 +9,27 @@ import KPICards from "@/components/KPICards";
 import Top5Cards from "@/components/Top5Cards";
 import ScanTable from "@/components/ScanTable";
 import AlertaBadge from "@/components/AlertaBadge";
+import Shell from "@/components/Shell";
+import Button from "@/components/ui/Button";
+import Carregando from "@/components/ui/Carregando";
+import Icon, { IconName } from "@/components/ui/Icon";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
+const LINKS: { href: string; rotulo: string; icone: IconName; soGestao?: boolean }[] = [
+  { href: "/dashboard/historico", rotulo: "Ver histórico", icone: "chart" },
+  { href: "/dashboard/carteira", rotulo: "Minha Carteira", icone: "wallet" },
+  { href: "/dashboard/backtest", rotulo: "Backtest", icone: "pulse" },
+  { href: "/dashboard/watchlist", rotulo: "Watchlist", icone: "layers" },
+  { href: "/dashboard/usuarios", rotulo: "Usuários", icone: "user", soGestao: true },
+];
+
+const linkBarraCls =
+  "flex items-center gap-1 whitespace-nowrap text-[13px] text-zinc-400 transition-colors hover:text-zinc-50";
+
 // Item do drawer mobile — alvo de toque >= 44px
 const menuItemCls =
-  "flex min-h-[44px] items-center rounded-lg bg-zinc-800 px-3 text-sm text-zinc-300 hover:bg-zinc-700";
+  "flex min-h-[48px] w-full items-center gap-3 border-b border-line text-[15px] text-zinc-200 transition-colors hover:text-zinc-50";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -80,119 +95,91 @@ export default function Dashboard() {
     else cont.hold++;
   });
 
-  return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <header className="mb-6 flex items-center justify-between gap-2">
-        <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">
-          📊 Dividend Bot B3 — B3 Scanner
-        </h1>
-        <div className="flex shrink-0 items-center gap-2">
-          <AlertaBadge />
-          {/* Navegação desktop (lg+) — inalterada */}
-          <nav className="hidden items-center gap-2 lg:flex">
-            <Link
-              href="/dashboard/historico"
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              📈 Ver histórico
-            </Link>
-            <Link
-              href="/dashboard/carteira"
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              💼 Minha Carteira
-            </Link>
-            <Link
-              href="/dashboard/backtest"
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              📈 Backtest
-            </Link>
-            <Link
-              href="/dashboard/watchlist"
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              ⚙️ Watchlist
-            </Link>
-            {podeGerirUsuarios && (
-              <Link
-                href="/dashboard/usuarios"
-                className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-              >
-                👥 Usuários
-              </Link>
-            )}
-            <a
-              href="https://www.trader-on.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              🤖 Tradeon ↗
-            </a>
-            {podeEditar && (
-              <button
-                onClick={atualizar}
-                disabled={escaneando}
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {escaneando ? "⏳ Escaneando... (~30s)" : "🔄 Atualizar agora"}
-              </button>
-            )}
-            <button
-              onClick={logout}
-              className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              Sair
-            </button>
-          </nav>
-          {/* Hamburger mobile (<lg) */}
-          <button
-            onClick={() => setMenuAberto(true)}
-            aria-label="Abrir menu"
-            className="flex min-h-[44px] items-center rounded-lg bg-zinc-800 px-3 text-lg text-zinc-300 hover:bg-zinc-700 lg:hidden"
-          >
-            ☰
-          </button>
-        </div>
-      </header>
+  const links = LINKS.filter((l) => !l.soGestao || podeGerirUsuarios);
 
+  const barra = (
+    <>
+      {/* Navegação desktop (lg+) */}
+      <nav className="hidden items-center gap-6 lg:flex">
+        {links.map((l) => (
+          <Link key={l.href} href={l.href} className={linkBarraCls}>
+            {l.rotulo}
+          </Link>
+        ))}
+        <a
+          href="https://www.trader-on.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkBarraCls}
+        >
+          Tradeon <Icon name="external" size={13} />
+        </a>
+      </nav>
+      <div className="ml-auto flex items-center gap-1">
+        <AlertaBadge />
+        <Button variant="ghost" icon="logout" onClick={logout} className="max-lg:hidden">
+          Sair
+        </Button>
+        {/* Hamburger mobile (<lg) */}
+        <button
+          type="button"
+          onClick={() => setMenuAberto(true)}
+          aria-label="Abrir menu"
+          className="-mr-2 flex h-11 w-11 items-center justify-center rounded-md text-zinc-300 transition-colors hover:bg-zinc-800 lg:hidden"
+        >
+          <Icon name="menu" size={22} />
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <Shell
+      titulo="Dividend Bot B3 — B3 Scanner"
+      barra={barra}
+      acoes={
+        podeEditar && (
+          <Button
+            variant="primary"
+            size="md"
+            icon="refresh"
+            girando={escaneando}
+            onClick={atualizar}
+            disabled={escaneando}
+            className="max-lg:hidden"
+          >
+            {escaneando ? "Escaneando... (~30s)" : "Atualizar agora"}
+          </Button>
+        )
+      }
+    >
       {/* Drawer de navegação mobile (<lg) */}
       {menuAberto && (
-        <div className="fixed inset-0 z-50 flex justify-end lg:hidden">
+        <div className="fixed inset-0 z-50 !mt-0 flex justify-end lg:hidden">
           <div
-            className="absolute inset-0 bg-black/50"
+            className="absolute inset-0 bg-black/60"
             onClick={() => setMenuAberto(false)}
             aria-hidden
           />
-          <aside className="relative flex h-full w-72 max-w-[80vw] flex-col border-l border-zinc-800 bg-zinc-950 p-4 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-zinc-200">Menu</span>
-              <button
-                onClick={() => setMenuAberto(false)}
-                className="flex min-h-[44px] items-center rounded-lg bg-zinc-800 px-3 text-sm text-zinc-300 hover:bg-zinc-700"
-              >
+          <aside className="relative flex h-full w-72 max-w-[80vw] flex-col overflow-y-auto border-l border-line bg-surface-2 p-4 shadow-pop">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="eyebrow">Menu</span>
+              <Button variant="ghost" onClick={() => setMenuAberto(false)}>
                 Fechar
-              </button>
+              </Button>
             </div>
-            <nav className="flex flex-col gap-2">
-              <Link href="/dashboard/historico" onClick={() => setMenuAberto(false)} className={menuItemCls}>
-                📈 Ver histórico
-              </Link>
-              <Link href="/dashboard/carteira" onClick={() => setMenuAberto(false)} className={menuItemCls}>
-                💼 Minha Carteira
-              </Link>
-              <Link href="/dashboard/backtest" onClick={() => setMenuAberto(false)} className={menuItemCls}>
-                📈 Backtest
-              </Link>
-              <Link href="/dashboard/watchlist" onClick={() => setMenuAberto(false)} className={menuItemCls}>
-                ⚙️ Watchlist
-              </Link>
-              {podeGerirUsuarios && (
-                <Link href="/dashboard/usuarios" onClick={() => setMenuAberto(false)} className={menuItemCls}>
-                  👥 Usuários
+            <nav className="flex flex-col">
+              {links.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setMenuAberto(false)}
+                  className={menuItemCls}
+                >
+                  <Icon name={l.icone} size={20} className="text-zinc-400" />
+                  {l.rotulo}
                 </Link>
-              )}
+              ))}
               <a
                 href="https://www.trader-on.com"
                 target="_blank"
@@ -200,32 +187,38 @@ export default function Dashboard() {
                 onClick={() => setMenuAberto(false)}
                 className={menuItemCls}
               >
-                🤖 Tradeon ↗
+                <Icon name="external" size={20} className="text-zinc-400" />
+                Tradeon
               </a>
+              <button type="button" onClick={logout} className={menuItemCls}>
+                <Icon name="logout" size={20} className="text-zinc-400" />
+                Sair
+              </button>
               {podeEditar && (
-                <button
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon="refresh"
+                  girando={escaneando}
                   onClick={() => {
                     setMenuAberto(false);
                     atualizar();
                   }}
                   disabled={escaneando}
-                  className="flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-5"
                 >
-                  {escaneando ? "⏳ Escaneando... (~30s)" : "🔄 Atualizar agora"}
-                </button>
+                  {escaneando ? "Escaneando... (~30s)" : "Atualizar agora"}
+                </Button>
               )}
-              <button onClick={logout} className={menuItemCls}>
-                Sair
-              </button>
             </nav>
           </aside>
         </div>
       )}
 
       {carregando ? (
-        <div className="animate-pulse text-zinc-500">Carregando dados...</div>
+        <Carregando texto="Carregando dados..." />
       ) : dados ? (
-        <div className="space-y-6">
+        <div className="space-y-8">
           <KPICards
             buy={cont.buy}
             hold={cont.hold}
@@ -233,21 +226,17 @@ export default function Dashboard() {
             ultima_atualizacao={dados.data}
           />
           <section>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-400">
-              Top 5 Oportunidades
-            </h2>
+            <h2 className="eyebrow mb-3">Top 5 Oportunidades</h2>
             <Top5Cards resultados={dados.top5.length ? dados.top5 : dados.resultados} />
           </section>
           <section>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-400">
-              Scan ({dados.resultados.length} ativos)
-            </h2>
+            <h2 className="eyebrow mb-3">Scan ({dados.resultados.length} ativos)</h2>
             <ScanTable resultados={dados.resultados} />
           </section>
         </div>
       ) : (
-        <div className="text-zinc-500">Sem dados disponíveis.</div>
+        <div className="text-zinc-400">Sem dados disponíveis.</div>
       )}
-    </main>
+    </Shell>
   );
 }

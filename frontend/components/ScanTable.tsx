@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { AtivoResult, Sinal } from "@/types";
 import GptAnaliseModal from "@/components/GptAnaliseModal";
+import { Ticker } from "@/components/AtivoLogo";
+import { SinalBadge } from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import Segmented from "@/components/ui/Segmented";
+import Table, { thCls, trCls } from "@/components/ui/Table";
 
 type Col = keyof AtivoResult;
 type Filtro = "TODOS" | Sinal;
@@ -31,18 +36,7 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
   const [asc, setAsc] = useState(false);
   const [gptTicker, setGptTicker] = useState<string | null>(null);
 
-  const linhaCor = (s: string) =>
-    s === "BUY" ? "bg-emerald-950/30" : s === "SELL" ? "bg-red-950/30" : "bg-amber-950/20";
-  const sinalCor = (s: string) =>
-    s === "BUY" ? "text-emerald-400" : s === "SELL" ? "text-red-400" : "text-amber-400";
-  const sinalBadge = (s: string) =>
-    s === "BUY"
-      ? "bg-emerald-900/40 text-emerald-400"
-      : s === "SELL"
-        ? "bg-red-900/40 text-red-400"
-        : "bg-amber-900/40 text-amber-400";
-  const upsideFmt = (u: number | null) =>
-    u == null ? "—" : `${u > 0 ? "+" : ""}${u.toFixed(0)}%`;
+  const upsideFmt = (u: number | null) => (u == null ? "—" : `${u > 0 ? "+" : ""}${u.toFixed(0)}%`);
   const divFmt = (r: AtivoResult) =>
     r.div_estimado == null
       ? "—"
@@ -55,9 +49,7 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
     const av = a[sortCol];
     const bv = b[sortCol];
     if (typeof av === "number" && typeof bv === "number") return asc ? av - bv : bv - av;
-    return asc
-      ? String(av).localeCompare(String(bv))
-      : String(bv).localeCompare(String(av));
+    return asc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
   });
 
   function sort(c: Col) {
@@ -70,128 +62,113 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
 
   return (
     <div>
-      <div className="mb-3 flex gap-2">
-        {(["TODOS", "BUY", "HOLD", "SELL"] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFiltro(f)}
-            className={`min-h-[44px] rounded-lg px-3 py-1 text-sm sm:min-h-0 ${
-              filtro === f ? "bg-zinc-100 text-zinc-900" : "bg-zinc-800 text-zinc-300"
-            }`}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        rotulo="Filtrar por sinal"
+        valor={filtro}
+        onChange={setFiltro}
+        opcoes={[
+          ["TODOS", "TODOS"],
+          ["BUY", "BUY"],
+          ["HOLD", "HOLD"],
+          ["SELL", "SELL"],
+        ]}
+        className="mb-3"
+      />
 
       {/* Tabela — sm+ */}
-      <div className="hidden overflow-x-auto rounded-xl border border-zinc-800 sm:block">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-900 text-zinc-400">
-            <tr>
-              {COLS.map((c) => {
-                const podeOrdenar = c.sortable !== false;
-                return (
-                  <th
-                    key={c.key}
-                    onClick={podeOrdenar ? () => sort(c.key) : undefined}
-                    className={`px-3 py-2 text-left ${
-                      podeOrdenar ? "cursor-pointer select-none hover:text-zinc-100" : ""
-                    }`}
-                  >
-                    {c.label}
-                    {podeOrdenar && sortCol === c.key ? (asc ? " ▲" : " ▼") : ""}
-                  </th>
-                );
-              })}
-              <th className="px-3 py-2 text-left">IA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {dados.map((r) => (
-              <tr key={r.ticker} className={`border-t border-zinc-800 ${linhaCor(r.sinal)}`}>
-                <td className="px-3 py-2 font-medium">{r.ticker}</td>
-                <td className="px-3 py-2 text-zinc-400" title={r.setor_perfil}>
-                  {truncar(r.setor_perfil)}
-                </td>
-                <td className="px-3 py-2">R${num(r.preco)}</td>
-                <td
-                  className={`px-3 py-2 ${
-                    r.ma200 == null
-                      ? ""
-                      : (r.preco ?? 0) >= r.ma200
-                        ? "text-emerald-400"
-                        : "text-red-400"
+      <Table
+        className="hidden sm:block"
+        colunas={
+          <>
+            {COLS.map((c) => {
+              const podeOrdenar = c.sortable !== false;
+              return (
+                <th
+                  key={c.key}
+                  onClick={podeOrdenar ? () => sort(c.key) : undefined}
+                  className={`${thCls} ${
+                    podeOrdenar ? "cursor-pointer select-none hover:!text-zinc-100" : ""
                   }`}
                 >
-                  {r.ma200 == null ? "—" : `R$${r.ma200.toFixed(2)}`}
-                </td>
-                <td className="px-3 py-2">R${num(r.preco_justo)}</td>
-                <td
-                  className={`px-3 py-2 ${
-                    (r.upside ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"
-                  }`}
-                >
-                  {r.upside == null ? "—" : `${r.upside > 0 ? "+" : ""}${r.upside.toFixed(0)}%`}
-                </td>
-                <td className="px-3 py-2">{num(r.dy, 1)}%</td>
-                <td className="px-3 py-2">
-                  {r.div_estimado == null
-                    ? "—"
-                    : r.frequencia === "mensal"
-                      ? `R$${(r.div_estimado / 12).toFixed(2)}/mês`
-                      : `R$${r.div_estimado.toFixed(2)}/ano`}
-                </td>
-                <td className="px-3 py-2">{num(r.roe, 1)}%</td>
-                <td className="px-3 py-2">{num(r.pl, 1)}</td>
-                <td className="px-3 py-2 font-semibold">{num(r.score, 1)}</td>
-                <td className={`px-3 py-2 font-semibold ${sinalCor(r.sinal)}`}>{r.sinal}</td>
-                <td className="px-3 py-2">
-                  <button
-                    onClick={() => setGptTicker(r.ticker)}
-                    title="Análise com IA"
-                    className="rounded-lg bg-zinc-800 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
-                  >
-                    🤖 GPT
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  {c.label}
+                  {podeOrdenar && sortCol === c.key ? (asc ? " ▲" : " ▼") : ""}
+                </th>
+              );
+            })}
+            <th className={thCls}>IA</th>
+          </>
+        }
+      >
+        {dados.map((r) => (
+          <tr key={r.ticker} className={trCls}>
+            <td className="px-2 xl:px-3 py-2">
+              <Ticker ticker={r.ticker} />
+            </td>
+            <td className="px-2 xl:px-3 py-2 text-zinc-400" title={r.setor_perfil}>
+              {truncar(r.setor_perfil)}
+            </td>
+            <td className="px-2 xl:px-3 py-2">R${num(r.preco)}</td>
+            <td
+              className={`px-2 xl:px-3 py-2 ${
+                r.ma200 == null ? "" : (r.preco ?? 0) >= r.ma200 ? "text-up" : "text-down"
+              }`}
+            >
+              {r.ma200 == null ? "—" : `R$${r.ma200.toFixed(2)}`}
+            </td>
+            <td className="px-2 xl:px-3 py-2">R${num(r.preco_justo)}</td>
+            <td className={`px-2 xl:px-3 py-2 ${(r.upside ?? 0) >= 0 ? "text-up" : "text-down"}`}>
+              {r.upside == null ? "—" : `${r.upside > 0 ? "+" : ""}${r.upside.toFixed(0)}%`}
+            </td>
+            <td className="px-2 xl:px-3 py-2">{num(r.dy, 1)}%</td>
+            <td className="px-2 xl:px-3 py-2">
+              {r.div_estimado == null
+                ? "—"
+                : r.frequencia === "mensal"
+                  ? `R$${(r.div_estimado / 12).toFixed(2)}/mês`
+                  : `R$${r.div_estimado.toFixed(2)}/ano`}
+            </td>
+            <td className="px-2 xl:px-3 py-2">{num(r.roe, 1)}%</td>
+            <td className="px-2 xl:px-3 py-2">{num(r.pl, 1)}</td>
+            <td className="px-2 xl:px-3 py-2 font-semibold text-zinc-50">{num(r.score, 1)}</td>
+            <td className="px-2 xl:px-3 py-2">
+              <SinalBadge sinal={r.sinal} />
+            </td>
+            <td className="px-2 xl:px-3 py-2">
+              <Button icon="spark" onClick={() => setGptTicker(r.ticker)} title="Análise com IA">
+                GPT
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </Table>
 
       {/* Cards — mobile (<sm) */}
       <div className="space-y-3 sm:hidden">
         {dados.map((r) => (
           <div
             key={r.ticker}
-            className={`rounded-xl border border-zinc-800 p-4 ${linhaCor(r.sinal)}`}
+            className="painel rounded-brand border border-line bg-surface-2 p-4 tabular-nums"
           >
             {/* Linha 1: Ticker · Setor · Sinal */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="font-bold">{r.ticker}</span>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Ticker ticker={r.ticker} />
                 <span className="truncate text-xs text-zinc-400" title={r.setor_perfil}>
                   {truncar(r.setor_perfil)}
                 </span>
               </div>
-              <span
-                className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${sinalBadge(r.sinal)}`}
-              >
-                {r.sinal}
-              </span>
+              <SinalBadge sinal={r.sinal} />
             </div>
 
             {/* Linha 2: Score · DY · Upside */}
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
               <span>
                 Score: <span className="font-semibold text-zinc-100">{num(r.score, 1)}</span>
               </span>
               <span>DY: {num(r.dy, 1)}%</span>
               <span>
                 Upside:{" "}
-                <span className={(r.upside ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}>
+                <span className={(r.upside ?? 0) >= 0 ? "text-up" : "text-down"}>
                   {upsideFmt(r.upside)}
                 </span>
               </span>
@@ -205,11 +182,7 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
                 MA200:{" "}
                 <span
                   className={
-                    r.ma200 == null
-                      ? ""
-                      : (r.preco ?? 0) >= r.ma200
-                        ? "text-emerald-400"
-                        : "text-red-400"
+                    r.ma200 == null ? "" : (r.preco ?? 0) >= r.ma200 ? "text-up" : "text-down"
                   }
                 >
                   {r.ma200 == null ? "—" : `R$${r.ma200.toFixed(2)}`}
@@ -225,19 +198,14 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
             </div>
 
             {/* Linha 5: botão GPT full-width, 44px */}
-            <button
-              onClick={() => setGptTicker(r.ticker)}
-              className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-lg bg-zinc-800 text-sm text-zinc-300 hover:bg-zinc-700"
-            >
-              🤖 Análise GPT
-            </button>
+            <Button icon="spark" onClick={() => setGptTicker(r.ticker)} className="mt-4 w-full">
+              Análise GPT
+            </Button>
           </div>
         ))}
       </div>
 
-      {gptTicker && (
-        <GptAnaliseModal ticker={gptTicker} onClose={() => setGptTicker(null)} />
-      )}
+      {gptTicker && <GptAnaliseModal ticker={gptTicker} onClose={() => setGptTicker(null)} />}
     </div>
   );
 }
