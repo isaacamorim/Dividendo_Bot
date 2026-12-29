@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta, timezone
 from itertools import combinations
 from statistics import median
 
+from data.b3_catalogo import ativo_da_b3
+
 ANOS_HISTORICO = 9                  # anos fechados cobertos pelo período de 10 anos do Yahoo
 YIELD_BAZIN_PCT = 6.0
 _FUSO_B3 = timezone(timedelta(hours=-3))
@@ -219,11 +221,32 @@ def _teto_bazin(media: float | None, preco: float | None) -> dict | None:
                      "uma recomendação. Pagamentos extraordinários no período elevam o resultado."}
 
 
+def _numero_magico(eventos: list, total_12m: float, preco: float | None) -> dict | None:
+    """Cotas para o rendimento de um mês comprar uma cota nova. Só para FII mensal."""
+    if not eventos or not preco or total_12m <= 0:
+        return None
+
+    def conta(rendimento):
+        # round: 10 / 0,1 não pode virar 101 cotas por erro de ponto flutuante
+        cotas = math.ceil(round(preco / rendimento, 6))
+        return {"rendimento": round(rendimento, 6), "cotas": cotas,
+                "investimento": round(cotas * preco, 2)}
+
+    ultimo = eventos[-1]
+    return {"preco_atual": preco,
+            "ultimo": {**conta(ultimo["valor"]), "data_com": ultimo["data_com"].isoformat()},
+            "media_12m": conta(total_12m / 12),
+            "aviso": "Simulação com o preço e os rendimentos de hoje, que mudam com o tempo. "
+                     "O último rendimento pode incluir um valor extraordinário: compare com a "
+                     "média de 12 meses."}
+
+
 def historico_ativo(ticker: str, dados: dict | None, hoje: date) -> dict:
     """Resposta de GET /proventos/{ticker}."""
     r = {"ticker": ticker, "total_12m": None, "dy_12m": None, "media_anual_5a": None,
          "crescimento_5a_pct": None, "frequencia": None, "por_ano": [], "pagamentos": [],
-         "avisos": [], "media_disponivel": None, "radar": None, "preco_teto_bazin": None}
+         "avisos": [], "media_disponivel": None, "radar": None, "preco_teto_bazin": None,
+         "numero_magico": None}
     if dados is None:
         r["avisos"] = ["Não foi possível consultar os proventos agora. "
                        "Confira o código ou tente de novo em alguns minutos."]
@@ -264,6 +287,9 @@ def historico_ativo(ticker: str, dados: dict | None, hoje: date) -> dict:
             r["media_anual_5a"] = media
     if eventos and len(ultimos) < 5:
         avisos.append("Ainda não há 5 anos completos de dados para a média anual.")
+    b3 = ativo_da_b3(ticker)
+    if b3 and b3["tipo"] == "FII" and r["frequencia"] == "mensal":
+        r["numero_magico"] = _numero_magico(eventos, total, preco)
     r["preco_teto_bazin"] = _teto_bazin(r["media_anual_5a"], preco)
     # Depois de um buraco do Yahoo, os dados valem a partir do primeiro provento que voltou.
     inicio = dados["desde"]

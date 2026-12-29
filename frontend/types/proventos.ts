@@ -22,6 +22,13 @@ export interface ProventosAtivo {
   media_disponivel?: { anos: number; valor: number } | null;
   /** Em quantos dos últimos `anos` houve data-com em cada mês (1 a 12). Não é o mês do pagamento. */
   radar?: { anos: number; meses: { mes: number; vezes: number }[]; aviso: string } | null;
+  /** Cotas para o rendimento de um mês comprar uma cota nova. Só FII que paga todo mês. */
+  numero_magico?: {
+    preco_atual: number;
+    ultimo: { rendimento: number; cotas: number; investimento: number; data_com: string };
+    media_12m: { rendimento: number; cotas: number; investimento: number };
+    aviso: string;
+  } | null;
   /** Média anual de 5 anos dividida por 6%. null sem 5 anos completos. */
   preco_teto_bazin?: {
     valor: number;

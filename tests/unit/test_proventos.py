@@ -145,6 +145,23 @@ def test_preco_teto_bazin():
     assert hist(dados([]))["preco_teto_bazin"] is None
 
 
+def test_numero_magico():
+    eventos = mensais([2024, 2025, 2026])[:-1] + [ev(2026, 12, 1, 0.3)]     # último extraordinário
+    n = ps.historico_ativo("MXRF11", dados(eventos, preco=10.0), HOJE)["numero_magico"]
+    assert n["ultimo"] == {"rendimento": 0.3, "cotas": 34, "investimento": 340.0,
+                           "data_com": "2026-11-30"}
+    assert n["media_12m"]["cotas"] == 86            # 1,40 em 12 meses: arredonda para cima
+    exato = ps.historico_ativo("MXRF11", dados(mensais([2024, 2025, 2026]), preco=10.0), HOJE)
+    assert exato["numero_magico"]["ultimo"]["cotas"] == 100
+
+
+def test_numero_magico_so_para_fii_mensal_com_dados():
+    mensal = mensais([2024, 2025, 2026])
+    assert ps.historico_ativo("ITUB4", dados(mensal), HOJE)["numero_magico"] is None
+    for d in (dados(mensal, preco=None), dados([]), dados([ev(2026, 6, 1, 1.0)]), None):
+        assert ps.historico_ativo("MXRF11", d, HOJE)["numero_magico"] is None
+
+
 # ── não registrados ──
 
 def pend(eventos, recebidos=(), lotes=None, **kw):
