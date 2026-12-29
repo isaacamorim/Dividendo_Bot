@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { LogoMark } from "@/components/BrandLogo";
+import Button from "@/components/ui/Button";
+import { Input, rotuloCls } from "@/components/ui/Input";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -41,42 +44,64 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-100">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-8 shadow-xl">
-        <h1 className="mb-1 text-center text-2xl font-bold">📊 Dividend Bot B3</h1>
-        <p className="mb-6 text-center text-sm text-zinc-400">Acesso ao painel</p>
+    <main className="flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[380px]">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <LogoMark size={44} />
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight text-zinc-50">
+            Dividend Bot B3
+          </h1>
+          <p className="mt-2 text-sm text-zinc-400">Acesso ao painel</p>
+        </div>
 
-        <label className="mb-1 block text-sm text-zinc-400">Usuário</label>
-        <input
-          className="mb-4 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-3 outline-none focus:border-emerald-500"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && entrar()}
-          autoFocus
-        />
-
-        <label className="mb-1 block text-sm text-zinc-400">Senha</label>
-        <input
-          type="password"
-          className="mb-4 w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-3 outline-none focus:border-emerald-500"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && entrar()}
-        />
-
-        {erro && (
-          <p className="mb-4 rounded-lg bg-red-950 px-3 py-2 text-sm text-red-400">
-            {erro}
-          </p>
-        )}
-
-        <button
-          onClick={entrar}
-          disabled={carregando || !username || !password}
-          className="min-h-[48px] w-full rounded-lg bg-emerald-600 px-3 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+        <div
+          className={`rounded-brand border bg-surface-2 p-6 shadow-pop transition-colors duration-300 ${
+            erro ? "border-down/40" : "border-line"
+          }`}
         >
-          {carregando ? "Entrando..." : "Entrar"}
-        </button>
+          <label htmlFor="usuario" className={rotuloCls}>
+            Usuário
+          </label>
+          <Input
+            id="usuario"
+            className="mb-4 w-full sm:!h-11"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && entrar()}
+            autoFocus
+          />
+
+          <label htmlFor="senha" className={rotuloCls}>
+            Senha
+          </label>
+          <Input
+            id="senha"
+            type="password"
+            className="w-full sm:!h-11"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && entrar()}
+          />
+
+          {erro && (
+            <p
+              role="alert"
+              className="mt-4 rounded-md border border-down/30 bg-down/[0.06] px-3 py-2.5 text-[13px] text-down"
+            >
+              {erro}
+            </p>
+          )}
+
+          <Button
+            variant="primary"
+            size="md"
+            onClick={entrar}
+            disabled={carregando || !username || !password}
+            className="mt-6 w-full sm:!h-11"
+          >
+            {carregando ? "Entrando..." : "Entrar"}
+          </Button>
+        </div>
       </div>
     </main>
   );

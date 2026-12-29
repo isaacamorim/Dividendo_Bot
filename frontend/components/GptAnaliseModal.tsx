@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { GptResponse } from "@/types";
+import AtivoLogo from "@/components/AtivoLogo";
+import Button from "@/components/ui/Button";
+import Icon from "@/components/ui/Icon";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -61,20 +64,20 @@ export default function GptAnaliseModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} aria-hidden />
-      <div className="relative w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-950 p-5 shadow-xl">
+      <div className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-brand border border-line bg-surface-2 p-5 shadow-pop">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-zinc-100">🤖 Análise GPT — {ticker}</h2>
-          <button
-            onClick={onClose}
-            className="rounded-lg bg-zinc-800 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
-          >
+          <h2 className="flex items-center gap-2.5 text-base font-semibold text-zinc-50">
+            <AtivoLogo ticker={ticker} size={28} />
+            Análise GPT — {ticker}
+          </h2>
+          <Button variant="ghost" onClick={onClose}>
             Fechar
-          </button>
+          </Button>
         </div>
 
         {loading ? (
           <div className="flex items-center gap-3 py-10 text-sm text-zinc-400">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-600 border-t-emerald-400" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-600 border-t-brand-400" />
             Analisando com IA...
           </div>
         ) : erro || !a ? (
@@ -84,13 +87,15 @@ export default function GptAnaliseModal({
         ) : (
           <div className="space-y-4 text-sm">
             <section>
-              <h3 className="mb-1 font-semibold text-zinc-300">📋 Resumo</h3>
+              <h3 className="eyebrow mb-1.5">Resumo</h3>
               <p className="text-zinc-300">{a.resumo}</p>
             </section>
 
             {a.pontos_fortes.length > 0 && (
               <section>
-                <h3 className="mb-1 font-semibold text-emerald-400">✅ Pontos fortes</h3>
+                <h3 className="mb-1.5 flex items-center gap-1.5 font-semibold text-up">
+                  <Icon name="check" /> Pontos fortes
+                </h3>
                 <ul className="list-disc space-y-1 pl-5 text-zinc-300">
                   {a.pontos_fortes.map((p, i) => (
                     <li key={i}>{p}</li>
@@ -101,7 +106,9 @@ export default function GptAnaliseModal({
 
             {a.riscos.length > 0 && (
               <section>
-                <h3 className="mb-1 font-semibold text-amber-400">⚠️ Riscos</h3>
+                <h3 className="mb-1.5 flex items-center gap-1.5 font-semibold text-wait">
+                  <Icon name="alert" /> Riscos
+                </h3>
                 <ul className="list-disc space-y-1 pl-5 text-zinc-300">
                   {a.riscos.map((p, i) => (
                     <li key={i}>{p}</li>
@@ -111,14 +118,14 @@ export default function GptAnaliseModal({
             )}
 
             <section>
-              <h3 className="mb-1 font-semibold text-zinc-300">💡 Recomendação</h3>
+              <h3 className="eyebrow mb-1.5">Recomendação</h3>
               <p className="text-zinc-300">{a.recomendacao}</p>
             </section>
 
-            <div className="flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-500">
+            <div className="flex items-center justify-between border-t border-line pt-3 text-xs text-zinc-400">
               <span>
                 Confiança:{" "}
-                <span className="text-zinc-300">
+                <span className="text-zinc-200">
                   {bolinhas(a.confianca)} {rotuloConf(a.confianca)}
                 </span>
               </span>
