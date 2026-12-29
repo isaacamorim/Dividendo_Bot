@@ -5,13 +5,16 @@ from httpx import ASGITransport, AsyncClient
 
 from backend.main import app
 
-ADMIN_PW = os.getenv("ADMIN_PASSWORD", "220825")
+# Só do ambiente/.env (o import do app carrega o .env). Nunca escrever senha aqui.
+ADMIN_PW = os.getenv("ADMIN_PASSWORD")
+precisa_senha = pytest.mark.skipif(not ADMIN_PW, reason="defina ADMIN_PASSWORD no .env")
 
 
 def _client():
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    return AsyncClient(transport=ASGITransport(app=app), base_url="https://test")
 
 
+@precisa_senha
 @pytest.mark.asyncio
 async def test_login_correto_retorna_token():
     async with _client() as ac:
