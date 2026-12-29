@@ -65,6 +65,32 @@ def get_preco_atual(ticker: str):
     return round(float(df["Close"].iloc[-1]), 2)
 
 
+def tecnicos_do_fechamento(close: pd.Series) -> dict:
+    """Médias, tendência, momentum e suporte/resistência (90d) de uma série diária de
+    fechamentos. Só cálculo, sem rede. {} se houver menos de 30 pregões."""
+    if len(close) < 30:
+        return {}
+    preco = float(close.iloc[-1])
+
+    ma_c = float(close.rolling(MA_CURTA).mean().iloc[-1]) if len(close) >= MA_CURTA else None
+    ma_l = float(close.rolling(MA_LONGA).mean().iloc[-1]) if len(close) >= MA_LONGA else None
+
+    mom_12m = round((preco / float(close.iloc[-252]) - 1) * 100, 1) if len(close) >= 252 else None
+    mom_3m  = round((preco / float(close.iloc[-63])  - 1) * 100, 1) if len(close) >= 63  else None
+
+    janela_90d = close.iloc[-90:]
+    return {
+        "preco":          round(preco, 2),
+        "ma_curta":       round(ma_c, 2) if ma_c is not None else None,
+        "ma_longa":       round(ma_l, 2) if ma_l is not None else None,
+        "tendencia_alta": (ma_c > ma_l) if (ma_c is not None and ma_l is not None) else None,
+        "momentum_12m":   mom_12m,
+        "momentum_3m":    mom_3m,
+        "suporte":        round(float(janela_90d.min()), 2),
+        "resistencia":    round(float(janela_90d.max()), 2),
+    }
+
+
 def get_dados_tecnicos_completos(ticker: str) -> dict:
     """
     MA50/MA200, tendência, momentum 12m/3m, suporte/resistência (90d),
@@ -74,18 +100,7 @@ def get_dados_tecnicos_completos(ticker: str) -> dict:
     if df.empty or "Close" not in df or len(df) < 30:
         return {}
 
-    close = df["Close"].squeeze()
-    preco = float(close.iloc[-1])
-
-    ma_c = float(close.rolling(MA_CURTA).mean().iloc[-1]) if len(close) >= MA_CURTA else None
-    ma_l = float(close.rolling(MA_LONGA).mean().iloc[-1]) if len(close) >= MA_LONGA else None
-
-    mom_12m = round((preco / float(close.iloc[-252]) - 1) * 100, 1) if len(close) >= 252 else None
-    mom_3m  = round((preco / float(close.iloc[-63])  - 1) * 100, 1) if len(close) >= 63  else None
-
-    janela_90d  = close.iloc[-90:]
-    suporte     = round(float(janela_90d.min()), 2)
-    resistencia = round(float(janela_90d.max()), 2)
+    tecnicos = tecnicos_do_fechamento(df["Close"].squeeze())
 
     # beta e eps_growth vêm do .info — frequentemente ausentes p/ B3 (ver README).
     # Ausência NÃO penaliza: o score renormaliza os pesos.
@@ -99,15 +114,4 @@ def get_dados_tecnicos_completos(ticker: str) -> dict:
     except Exception:
         pass
 
-    return {
-        "preco":          round(preco, 2),
-        "ma_curta":       round(ma_c, 2) if ma_c is not None else None,
-        "ma_longa":       round(ma_l, 2) if ma_l is not None else None,
-        "tendencia_alta": (ma_c > ma_l) if (ma_c is not None and ma_l is not None) else None,
-        "momentum_12m":   mom_12m,
-        "momentum_3m":    mom_3m,
-        "beta":           beta,
-        "eps_growth":     eps_growth,
-        "suporte":        suporte,
-        "resistencia":    resistencia,
-    }
+    return dict(tecnicos, beta=beta, eps_growth=eps_growth)

@@ -4,6 +4,7 @@ data/fundamentals.py — Fundamentos via yfinance, com sanity checks de escala.
 Contrato (dict retornado por get_fundamentos):
   ticker, nome, setor, preco, dy, roe, pl, lpa, pvp, payout,
   divida_ebitda, eps_growth, beta, delisted
+  complemento (valores brutos do Yahoo só para a página da empresa; o score não usa)
 
 Unidades: dy/roe/payout/eps_growth em PONTOS PERCENTUAIS (6.5 = 6,5%).
 Yahoo é inconsistente p/ B3 (DY ora fração, ora %; LPA ausente etc.) —
@@ -65,6 +66,19 @@ def com_preco_recente(fund: dict, *candidatos) -> dict:
     if fund.get("pvp") is not None:
         atual["pvp"] = round(fund["pvp"] * fator, 2)
     return validar_fundamentos(atual, fund.get("ticker") or "?")
+
+
+# Campos do .info guardados crus em "complemento" → nome do Yahoo.
+_COMPLEMENTO = {
+    "moeda": "currency", "moeda_balanco": "financialCurrency", "ramo": "industry",
+    "valor_mercado": "marketCap", "valor_firma": "enterpriseValue",
+    "receita": "totalRevenue", "lucro": "netIncomeToCommon", "ebitda": "ebitda",
+    "divida_bruta": "totalDebt", "caixa": "totalCash", "volume_medio": "averageVolume",
+    "margem_bruta": "grossMargins", "margem_ebitda": "ebitdaMargins",
+    "margem_operacional": "operatingMargins", "margem_liquida": "profitMargins",
+    "roa": "returnOnAssets", "liquidez_corrente": "currentRatio",
+    "divida_patrimonio": "debtToEquity", "crescimento_receita": "revenueGrowth",
+}
 
 
 def get_fundamentos(ticker: str, usar_cache: bool = True) -> dict:
@@ -164,6 +178,8 @@ def get_fundamentos(ticker: str, usar_cache: bool = True) -> dict:
     beta = info.get("beta")
     if beta is not None and 0 < float(beta) < 5:
         base["beta"] = round(float(beta), 2)
+
+    base["complemento"] = {nome: info.get(campo) for nome, campo in _COMPLEMENTO.items()}
 
     # Filtro final único — toda fonte passa pelo mesmo sanity antes do cache.
     base = validar_fundamentos(base, t_limpo)
