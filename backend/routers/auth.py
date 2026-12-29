@@ -14,7 +14,7 @@ from backend.security import criar_access_token, hash_senha, verificar_senha
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _COOKIE_MAX_AGE = 86400 * 7   # 7 dias
-# secure=False enquanto for HTTP; virar True quando tiver HTTPS (Agente 11).
+# secure=True: o site so atende por HTTPS (dividendo.trader-on.com).
 
 
 class TrocaSenha(BaseModel):
@@ -41,7 +41,7 @@ def login(dados: LoginRequest, response: Response, db: Session = Depends(get_db)
     # Cookie httpOnly: o browser reenvia automático nas chamadas /api/ (deps lê como fallback).
     response.set_cookie(
         key="token", value=token, httponly=True,
-        max_age=_COOKIE_MAX_AGE, samesite="lax", secure=False,
+        max_age=_COOKIE_MAX_AGE, samesite="lax", secure=True,
     )
     # Mantém o access_token no corpo — não quebra nenhum consumidor Bearer existente.
     return TokenResponse(access_token=token)
@@ -49,7 +49,7 @@ def login(dados: LoginRequest, response: Response, db: Session = Depends(get_db)
 
 @router.post("/logout")
 def logout(response: Response):
-    response.delete_cookie(key="token", samesite="lax")
+    response.delete_cookie(key="token", samesite="lax", secure=True, httponly=True)
     return {"status": "logout"}
 
 
