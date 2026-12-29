@@ -24,6 +24,7 @@ from itertools import combinations
 from statistics import median
 
 ANOS_HISTORICO = 9                  # anos fechados cobertos pelo período de 10 anos do Yahoo
+YIELD_BAZIN_PCT = 6.0
 _FUSO_B3 = timezone(timedelta(hours=-3))
 
 AVISO_DATAS = ("O Yahoo informa a data-ex. A data-com exibida é o pregão anterior a ela, "
@@ -186,11 +187,43 @@ def _por_ano(dados: dict, mensal: bool, hoje: date) -> tuple[list, list]:
              for a in range(inicio, hoje.year + 1)], faltando)
 
 
+def _radar(eventos: list, inicio: date, hoje: date) -> dict | None:
+    """Em quantos dos últimos anos (até 5) houve data-com em cada mês do calendário.
+
+    Usa só meses encerrados, em blocos de 12: assim todo mês tem o mesmo número de
+    chances. inicio: primeiro dia com dados confiáveis."""
+    fim = hoje.year * 12 + hoje.month - 1           # mês atual, que fica de fora
+    primeiro = inicio.year * 12 + inicio.month - 1 + (inicio.day > 1)
+    anos = min(5, (fim - primeiro) // 12)
+    if anos < 1:
+        return None
+    vistos = {e["data_com"].year * 12 + e["data_com"].month - 1 for e in eventos}
+    vistos = [m for m in vistos if fim - anos * 12 <= m < fim]
+    if not vistos:
+        return None
+    return {"anos": anos,
+            "meses": [{"mes": m + 1, "vezes": sum(v % 12 == m for v in vistos)}
+                      for m in range(12)],
+            "aviso": "Meses de data-com, pelo histórico. O Yahoo não informa quando o dinheiro "
+                     "foi pago, e o passado não garante que o calendário se repita."}
+
+
+def _teto_bazin(media: float | None, preco: float | None) -> dict | None:
+    """Preço em que a média anual de proventos de 5 anos renderia 6% ao ano."""
+    if not media or not preco:
+        return None
+    teto = media / (YIELD_BAZIN_PCT / 100)
+    return {"valor": round(teto, 2), "yield_alvo_pct": YIELD_BAZIN_PCT, "preco_atual": preco,
+            "diferenca_pct": round((teto / preco - 1) * 100, 1),
+            "aviso": "Conta de referência com proventos brutos dos últimos 5 anos fechados, não "
+                     "uma recomendação. Pagamentos extraordinários no período elevam o resultado."}
+
+
 def historico_ativo(ticker: str, dados: dict | None, hoje: date) -> dict:
     """Resposta de GET /proventos/{ticker}."""
     r = {"ticker": ticker, "total_12m": None, "dy_12m": None, "media_anual_5a": None,
          "crescimento_5a_pct": None, "frequencia": None, "por_ano": [], "pagamentos": [],
-         "avisos": [], "media_disponivel": None}
+         "avisos": [], "media_disponivel": None, "radar": None, "preco_teto_bazin": None}
     if dados is None:
         r["avisos"] = ["Não foi possível consultar os proventos agora. "
                        "Confira o código ou tente de novo em alguns minutos."]
@@ -231,6 +264,13 @@ def historico_ativo(ticker: str, dados: dict | None, hoje: date) -> dict:
             r["media_anual_5a"] = media
     if eventos and len(ultimos) < 5:
         avisos.append("Ainda não há 5 anos completos de dados para a média anual.")
+    r["preco_teto_bazin"] = _teto_bazin(r["media_anual_5a"], preco)
+    # Depois de um buraco do Yahoo, os dados valem a partir do primeiro provento que voltou.
+    inicio = dados["desde"]
+    if faltando:
+        inicio = min((e["data_com"] for e in eventos if e["data_ex"].year >= primeiro),
+                     default=hoje).replace(day=1)
+    r["radar"] = _radar(eventos, inicio, hoje)
     antes, depois = fechados.get(hoje.year - 6), fechados.get(hoje.year - 1)
     if antes and depois:
         # Base quase nula (PETR4 em 2020: R$ 0,0005) daria centenas de % ao ano.

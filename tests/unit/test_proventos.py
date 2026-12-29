@@ -110,6 +110,41 @@ def test_pagamentos_mais_recente_primeiro():
     assert r["pagamentos"][0] == {"data_com": "2026-06-01", "valor": 0.2, "data_ex": "2026-06-02"}
 
 
+def _vezes(r):
+    return {m["mes"]: m["vezes"] for m in r["radar"]["meses"] if m["vezes"]}
+
+
+def test_radar_conta_anos_com_data_com_no_mes():
+    # ex em 1º de junho = data-com em maio; dois no mesmo mês contam uma vez
+    eventos = [ev(a, 6, 1, 1.0) for a in range(2017, 2027)] + [ev(2025, 11, d, 1.0) for d in (5, 20)]
+    r = hist(dados(eventos))
+    assert r["radar"]["anos"] == 5 and len(r["radar"]["meses"]) == 12
+    assert _vezes(r) == {5: 5, 11: 1}
+
+
+def test_radar_ignora_mes_em_andamento():
+    r = hist(dados([ev(a, 12, 10, 1.0) for a in range(2020, 2027)]))
+    assert _vezes(r) == {12: 5}                     # 2021 a 2025; dezembro/2026 não fechou
+
+
+def test_radar_com_pouco_historico():
+    novo = dados([ev(2026, 8, 3, 1.0)], desde=date(2026, 3, 2))
+    assert hist(novo)["radar"] is None
+    assert hist(dados([]))["radar"] is None and hist(None)["radar"] is None
+    buraco = [ev(2017, 1, 3, 0.1)] + mensais([2022])[4:] + mensais([2023, 2024, 2025, 2026])
+    r = hist(dados(buraco))
+    assert r["radar"]["anos"] == 4 and all(m["vezes"] == 4 for m in r["radar"]["meses"])
+
+
+def test_preco_teto_bazin():
+    eventos = [ev(a, 5, 4, 0.6) for a in range(2020, 2027)]
+    t = hist(dados(eventos, preco=8.0))["preco_teto_bazin"]
+    assert (t["valor"], t["preco_atual"], t["diferenca_pct"]) == (10.0, 8.0, 25.0)
+    assert hist(dados(eventos, preco=None))["preco_teto_bazin"] is None
+    assert hist(dados(eventos, desde=date(2024, 1, 2)))["preco_teto_bazin"] is None
+    assert hist(dados([]))["preco_teto_bazin"] is None
+
+
 # ── não registrados ──
 
 def pend(eventos, recebidos=(), lotes=None, **kw):

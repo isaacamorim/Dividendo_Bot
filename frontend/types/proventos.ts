@@ -20,6 +20,17 @@ export interface ProventosAtivo {
   avisos: string[];
   /** Média dos anos fechados que existem, quando são menos de 5. */
   media_disponivel?: { anos: number; valor: number } | null;
+  /** Em quantos dos últimos `anos` houve data-com em cada mês (1 a 12). Não é o mês do pagamento. */
+  radar?: { anos: number; meses: { mes: number; vezes: number }[]; aviso: string } | null;
+  /** Média anual de 5 anos dividida por 6%. null sem 5 anos completos. */
+  preco_teto_bazin?: {
+    valor: number;
+    yield_alvo_pct: number;
+    preco_atual: number;
+    /** Quanto o teto está acima (+) ou abaixo (-) do preço atual. */
+    diferenca_pct: number;
+    aviso: string;
+  } | null;
 }
 
 export interface ProventosPorAtivo {
