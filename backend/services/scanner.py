@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from analysis.dividend_analysis import analisar_ativo
 from config.settings import WATCHLIST_COMPLETA
+from data import market_data
 from data.fundamentals import get_fundamentos
 from data.market_data import get_dados_tecnicos_completos, get_preco_atual
 
@@ -96,9 +97,43 @@ def _linha_snapshot(r: dict, dia: date) -> dict:
     }
 
 
+# (ticker, dia) analisados avulsos hoje, fora do scan completo (ver analisar_e_salvar).
+_avulsos: set = set()
+
+
+def avulsos_de(dia: date) -> list:
+    return [tk for tk, d in list(_avulsos) if d == dia]
+
+
+def analisar_e_salvar(db, ticker: str, label_watchlist: str | None = None) -> dict | None:
+    """Analisa UM ativo e grava o snapshot de hoje, sem gerar alertas: quem alerta é o
+    scan completo. None se não houver dados."""
+    ticker_sa = ticker.upper().replace(".SA", "") + ".SA"
+    # O histórico fica em memória enquanto a API vive (até o vazio de uma falha).
+    for chave in [c for c in list(market_data._cache_hist) if c[0] == ticker_sa]:
+        market_data._cache_hist.pop(chave, None)
+    r = _analisar_ticker(ticker_sa, label_watchlist)
+    if not r:
+        return None
+    dia = date.today()
+    # Marca antes de gravar: /scan/latest não pode tomar este snapshot pelo scan do dia.
+    _avulsos.add((r["ticker"], dia))
+    _upsert_snapshots(db, [r], dia)
+    return r
+
+
 def salvar_snapshots(db, resultados: list, dia: date | None = None) -> int:
-    """Upsert de um snapshot por ticker/dia (UNIQUE ticker,data). Retorna nº de linhas."""
+    """Grava os snapshots do scan completo e gera os alertas. Retorna nº de linhas."""
     dia = dia or date.today()
+    n = _upsert_snapshots(db, resultados, dia)
+    if n:
+        _avulsos.clear()
+        _gerar_alertas_seguro(db, resultados, dia)
+    return n
+
+
+def _upsert_snapshots(db, resultados: list, dia: date) -> int:
+    """Upsert de um snapshot por ticker/dia (UNIQUE ticker,data). Retorna nº de linhas."""
     linhas = [_linha_snapshot(r, dia) for r in resultados]
     if not linhas:
         return 0
@@ -109,7 +144,6 @@ def salvar_snapshots(db, resultados: list, dia: date | None = None) -> int:
     )
     db.execute(stmt)
     db.commit()
-    _gerar_alertas_seguro(db, resultados, dia)
     return len(linhas)
 
 

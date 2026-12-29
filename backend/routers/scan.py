@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from backend.db import get_db
 from backend.deps import EDITORES, requer_papel, usuario_atual
 from backend.models.snapshot import Snapshot
-from backend.services.scanner import rodar_scan, salvar_snapshots
+from backend.services.scanner import avulsos_de, rodar_scan, salvar_snapshots
 
 router = APIRouter(prefix="/scan", tags=["scan"], dependencies=[Depends(usuario_atual)])
 
@@ -59,7 +59,9 @@ def _top5(rows):
 @router.get("/latest")
 def latest(db: Session = Depends(get_db)):
     hoje = date.today()
-    if not db.query(Snapshot).filter(Snapshot.data == hoje).first():
+    # Empresa analisada avulsa ao entrar na watchlist não conta como scan do dia.
+    if not db.query(Snapshot).filter(Snapshot.data == hoje,
+                                     Snapshot.ticker.notin_(avulsos_de(hoje))).first():
         salvar_snapshots(db, rodar_scan(db), hoje)
     rows = _ultimos_por_ticker(db)
     return {"data": hoje.isoformat(),
