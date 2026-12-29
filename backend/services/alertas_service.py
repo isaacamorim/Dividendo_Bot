@@ -5,8 +5,8 @@ Chamado após salvar os snapshots do scan. Dois grupos:
   1. Mudança de sinal vs. dia anterior → NOVO_BUY / SAIU_BUY
   2. Posições da carteira vs. preço atual → STOP_LOSS / TAKE_PROFIT
 
-O grupo 1 é comum a todos (user_id NULL); o 2 é só do dono da carteira.
-Idempotente por dia: não duplica (usuário, ticker, tipo) no mesmo CURRENT_DATE.
+O grupo 1 é comum a todos (user_id NULL) e não duplica (ticker, tipo) no dia.
+O 2 é só do dono da carteira e avisa uma vez por cruzamento do limite.
 Nunca levanta — o scan não pode falhar por causa de alerta.
 """
 
@@ -26,22 +26,23 @@ from backend.models.user import User
 
 logger = logging.getLogger("dividend_bot.alertas")
 
+# Folga (2 pontos) para encerrar stop/take: evita vaivém em cima do limite.
+_FOLGA = 0.02
 
-def _ja_existe_hoje(db, ticker: str, tipo: str, user_id=None) -> bool:
-    dono = Alerta.user_id.is_(None) if user_id is None else Alerta.user_id == user_id
+
+def _ja_existe_hoje(db, ticker: str, tipo: str) -> bool:
     return db.query(Alerta.id).filter(
-        dono,
+        Alerta.user_id.is_(None),
         Alerta.ticker == ticker,
         Alerta.tipo == tipo,
         func.date(Alerta.created_at) == func.current_date(),
     ).first() is not None
 
 
-def _inserir(db, ticker, tipo, mensagem, score=None, sinal=None, user_id=None) -> bool:
-    if _ja_existe_hoje(db, ticker, tipo, user_id):
+def _inserir(db, ticker, tipo, mensagem, score=None, sinal=None) -> bool:
+    if _ja_existe_hoje(db, ticker, tipo):
         return False
-    db.add(Alerta(ticker=ticker, tipo=tipo, mensagem=mensagem, score=score, sinal=sinal,
-                  user_id=user_id))
+    db.add(Alerta(ticker=ticker, tipo=tipo, mensagem=mensagem, score=score, sinal=sinal))
     return True
 
 
@@ -95,14 +96,19 @@ def _alertas_sinal(db, resultados, dia):
 
 
 def _alertas_carteiras(db):
-    """Stop/take da carteira de cada usuário ativo que tem posição."""
-    donos = (db.query(Posicao.user_id).join(User, User.id == Posicao.user_id)
-               .filter(User.active.is_(True)).distinct().all())
-    for (user_id,) in donos:
+    """Stop/take da carteira de cada usuário ativo com posição ou alerta em aberto."""
+    com_posicao = db.query(Posicao.user_id).distinct()
+    com_aberto = (db.query(Alerta.user_id)
+                    .filter(Alerta.user_id.isnot(None), Alerta.encerrado_em.is_(None)).distinct())
+    ids = {i for (i,) in com_posicao} | {i for (i,) in com_aberto}
+    ativos = {i for (i,) in db.query(User.id).filter(User.active.is_(True))}
+    for user_id in sorted(ids & ativos):
         _alertas_carteira(db, user_id)
 
 
 def _alertas_carteira(db, user_id: int):
+    """Avisa só quando a ação CRUZA o limite. Enquanto continuar além dele, o alerta
+    fica em aberto e não se repete; ao recuperar com folga, encerra e pode avisar de novo."""
     # Import tardio: carteira_service puxa o core (portfolio/pandas) — evita custo/ciclo.
     from backend.services.carteira_service import resumo_carteira
     try:
@@ -110,20 +116,39 @@ def _alertas_carteira(db, user_id: int):
     except Exception as e:                          # noqa: BLE001
         logger.warning("resumo_carteira p/ alertas falhou (user %s): %s", user_id, e)
         return
-    for p in resumo.get("posicoes", []):
-        pm = p.get("pm")
-        atual = p.get("preco_atual")
-        if not pm or not atual:
-            continue
+
+    abertos = {}
+    for a in db.query(Alerta).filter(Alerta.user_id == user_id, Alerta.encerrado_em.is_(None),
+                                     Alerta.tipo.in_(("STOP_LOSS", "TAKE_PROFIT"))):
+        abertos.setdefault((a.ticker, a.tipo), []).append(a)
+
+    def _encerrar(ticker, tipo):
+        for a in abertos.get((ticker, tipo), []):
+            a.encerrado_em = func.now()
+
+    posicoes = {p["ticker"]: p for p in resumo.get("posicoes", []) if p.get("pm")}
+    sem_cotacao = set(resumo.get("sem_cotacao", []))
+
+    # Posição que saiu da carteira: se voltar um dia, avisa de novo.
+    for ticker, tipo in abertos:
+        if ticker not in posicoes:
+            _encerrar(ticker, tipo)
+
+    for ticker, p in posicoes.items():
+        if ticker in sem_cotacao or not p.get("preco_atual"):
+            continue                                # sem preço real não conclui nada
+        pm, atual = p["pm"], p["preco_atual"]
         var = atual / pm - 1
-        if var <= STOP_LOSS_PCT:
-            _inserir(db, p["ticker"], "STOP_LOSS",
-                     f"{p['ticker']} atingiu STOP LOSS ({var * 100:+.1f}%) — "
-                     f"PM R${pm:.2f}, atual R${atual:.2f}", user_id=user_id)
-        elif var >= TAKE_PROFIT_PCT:
-            _inserir(db, p["ticker"], "TAKE_PROFIT",
-                     f"{p['ticker']} atingiu TAKE PROFIT ({var * 100:+.1f}%) — "
-                     f"PM R${pm:.2f}, atual R${atual:.2f}", user_id=user_id)
+        for tipo, rotulo, cruzou, recuperou in (
+            ("STOP_LOSS", "STOP LOSS", var <= STOP_LOSS_PCT, var > STOP_LOSS_PCT + _FOLGA),
+            ("TAKE_PROFIT", "TAKE PROFIT", var >= TAKE_PROFIT_PCT, var < TAKE_PROFIT_PCT - _FOLGA),
+        ):
+            if cruzou and (ticker, tipo) not in abertos:
+                db.add(Alerta(user_id=user_id, ticker=ticker, tipo=tipo,
+                              mensagem=f"{ticker} atingiu {rotulo} ({var * 100:+.1f}%) — "
+                                       f"PM R${pm:.2f}, atual R${atual:.2f}"))
+            elif recuperou:
+                _encerrar(ticker, tipo)
 
 
 def gerar_alertas(db, resultados: list, dia: date | None = None) -> None:
