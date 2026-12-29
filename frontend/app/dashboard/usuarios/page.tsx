@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Me, UsuarioItem, UsuariosResponse } from "@/types";
+import Shell from "@/components/Shell";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import { Input, Select } from "@/components/ui/Input";
+import Table, { thCls, trCls } from "@/components/ui/Table";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -22,18 +27,7 @@ const ROLE_DESC: Record<string, string> = {
 };
 
 function RoleBadge({ role }: { role: string }) {
-  const cor =
-    {
-      admin: "bg-violet-900/40 text-violet-300 border-violet-700/50",
-      gestor: "bg-blue-900/40 text-blue-300 border-blue-700/50",
-      operador: "bg-amber-900/40 text-amber-300 border-amber-700/50",
-      leitor: "bg-zinc-800 text-zinc-400 border-zinc-700",
-    }[role] || "bg-zinc-800 text-zinc-400 border-zinc-700";
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${cor}`}>
-      {ROLE_LABEL[role] || role}
-    </span>
-  );
+  return <Badge tom={role === "admin" ? "brand" : "neutral"}>{ROLE_LABEL[role] || role}</Badge>;
 }
 
 export default function UsuariosPage() {
@@ -153,29 +147,21 @@ export default function UsuariosPage() {
   if (!ready || !me) return null;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">👥 Usuários</h1>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Logado como <span className="text-zinc-300">{me.username}</span> ·{" "}
-            <RoleBadge role={me.role} />
-          </p>
-        </div>
-        <Link
-          href="/dashboard"
-          className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-        >
-          ← Dashboard
-        </Link>
-      </header>
-
+    <Shell
+      titulo="Usuários"
+      sub={
+        <p className="mt-1.5 text-xs text-zinc-400">
+          Logado como <span className="text-zinc-200">{me.username}</span> ·{" "}
+          <RoleBadge role={me.role} />
+        </p>
+      }
+    >
       {msg && (
         <div
-          className={`mb-4 rounded-lg border px-3 py-2 text-xs ${
+          className={`rounded-md border px-3 py-2.5 text-[13px] ${
             msg.ok
-              ? "border-emerald-700/40 bg-emerald-900/20 text-emerald-400"
-              : "border-rose-700/40 bg-rose-900/20 text-rose-400"
+              ? "border-line bg-surface-2 text-zinc-100"
+              : "border-down/30 bg-down/[0.06] text-down"
           }`}
         >
           {msg.text}
@@ -183,133 +169,116 @@ export default function UsuariosPage() {
       )}
 
       {/* Criar usuário */}
-      <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-        <h2 className="mb-3 text-sm font-semibold text-zinc-300">Novo usuário</h2>
+      <Card titulo="Novo usuário">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <input
+          <Input
             value={nu}
             onChange={(e) => setNu(e.target.value)}
             placeholder="usuário"
             autoCapitalize="none"
-            className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            className="w-full"
           />
-          <input
+          <Input
             value={np}
             onChange={(e) => setNp(e.target.value)}
             type="password"
             placeholder="senha (mín. 6)"
-            className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            className="w-full"
           />
-          <select
-            value={nr}
-            onChange={(e) => setNr(e.target.value)}
-            className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500"
-          >
+          <Select value={nr} onChange={(e) => setNr(e.target.value)} className="w-full">
             {assignable.map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABEL[r] || r}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <p className="mt-2 text-xs text-zinc-600">{ROLE_DESC[nr]}</p>
-        <button
+        <p className="mt-2.5 text-xs text-zinc-400">{ROLE_DESC[nr]}</p>
+        <Button
+          variant="primary"
+          size="md"
           onClick={createUser}
           disabled={creating || !nu || !np}
-          className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:bg-zinc-800 disabled:text-zinc-600"
+          className="mt-4"
         >
           {creating ? "Criando…" : "Criar usuário"}
-        </button>
-      </div>
+        </Button>
+      </Card>
 
       {/* Lista */}
-      <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/40">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
-              <th className="px-4 py-2.5">Usuário</th>
-              <th className="px-4 py-2.5">Perfil</th>
-              <th className="px-4 py-2.5">Status</th>
-              <th className="px-4 py-2.5 text-right">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-zinc-800/40">
-                <td className="px-4 py-2.5">
-                  <span className="text-zinc-200">{u.username}</span>
-                  {u.username === me.username && (
-                    <span className="ml-1 text-xs text-zinc-600">(você)</span>
+      <Table
+        colunas={
+          <>
+            <th className={thCls}>Usuário</th>
+            <th className={thCls}>Perfil</th>
+            <th className={thCls}>Status</th>
+            <th className={`${thCls} !text-right`}>Ações</th>
+          </>
+        }
+      >
+        {users.map((u) => (
+          <tr key={u.id} className={trCls}>
+            <td className="px-2 xl:px-3 py-2.5">
+              <span className="text-zinc-200">{u.username}</span>
+              {u.username === me.username && (
+                <span className="ml-1.5 text-xs text-zinc-400">(você)</span>
+              )}
+            </td>
+            <td className="px-2 xl:px-3 py-2.5">
+              {canEdit(u) && u.username !== me.username ? (
+                <Select
+                  value={u.role}
+                  onChange={(e) => patchUser(u.id, { role: e.target.value }, "Perfil atualizado.")}
+                >
+                  {assignable.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r] || r}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <RoleBadge role={u.role} />
+              )}
+            </td>
+            <td className="px-2 xl:px-3 py-2.5">
+              {u.active ? <Badge tom="up">● ativo</Badge> : <Badge>● inativo</Badge>}
+            </td>
+            <td className="whitespace-nowrap px-2 py-2.5 text-right xl:px-3">
+              {canEdit(u) && u.username !== me.username && (
+                <>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      patchUser(u.id, { active: !u.active }, u.active ? "Desativado." : "Ativado.")
+                    }
+                  >
+                    {u.active ? "Desativar" : "Ativar"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => resetPassword(u)}>
+                    Redefinir senha
+                  </Button>
+                  {me.role === "admin" && (
+                    <Button variant="danger" onClick={() => removeUser(u)}>
+                      Excluir
+                    </Button>
                   )}
-                </td>
-                <td className="px-4 py-2.5">
-                  {canEdit(u) && u.username !== me.username ? (
-                    <select
-                      value={u.role}
-                      onChange={(e) => patchUser(u.id, { role: e.target.value }, "Perfil atualizado.")}
-                      className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs outline-none focus:border-emerald-500"
-                    >
-                      {assignable.map((r) => (
-                        <option key={r} value={r}>
-                          {ROLE_LABEL[r] || r}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <RoleBadge role={u.role} />
-                  )}
-                </td>
-                <td className="px-4 py-2.5">
-                  {u.active ? (
-                    <span className="text-xs text-emerald-400">● ativo</span>
-                  ) : (
-                    <span className="text-xs text-zinc-600">● inativo</span>
-                  )}
-                </td>
-                <td className="space-x-2 whitespace-nowrap px-4 py-2.5 text-right">
-                  {canEdit(u) && u.username !== me.username && (
-                    <>
-                      <button
-                        onClick={() =>
-                          patchUser(u.id, { active: !u.active }, u.active ? "Desativado." : "Ativado.")
-                        }
-                        className="text-xs text-zinc-400 hover:text-amber-400"
-                      >
-                        {u.active ? "Desativar" : "Ativar"}
-                      </button>
-                      <button
-                        onClick={() => resetPassword(u)}
-                        className="text-xs text-zinc-400 hover:text-blue-400"
-                      >
-                        Redefinir senha
-                      </button>
-                      {me.role === "admin" && (
-                        <button
-                          onClick={() => removeUser(u)}
-                          className="text-xs text-zinc-400 hover:text-rose-400"
-                        >
-                          Excluir
-                        </button>
-                      )}
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {!users.length && (
-              <tr>
-                <td colSpan={4} className="py-6 text-center text-xs text-zinc-600">
-                  Nenhum usuário
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                </>
+              )}
+            </td>
+          </tr>
+        ))}
+        {!users.length && (
+          <tr>
+            <td colSpan={4} className="py-6 text-center text-xs text-zinc-400">
+              Nenhum usuário
+            </td>
+          </tr>
+        )}
+      </Table>
 
-      <p className="mt-6 text-center text-xs text-zinc-700">
+      <p className="text-center text-xs text-zinc-400">
         As permissões são validadas no servidor. Perfis: Admin · Gestor · Operador · Leitor.
       </p>
-    </main>
+    </Shell>
   );
 }
