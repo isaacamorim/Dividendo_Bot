@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from config.settings          import WATCHLIST_ACOES, SCORE_MIN_ALERTA
 from data.market_data         import get_preco_atual, get_dados_tecnicos_completos
-from data.fundamentals        import get_fundamentos
+from data.fundamentals        import com_preco_recente, get_fundamentos
 from data.demo_data           import get_demo_fundamentos, get_demo_tecnico, DEMO_BACKTEST, DEMO_ACOES
 from analysis.dividend_analysis import analisar_ativo
 from backtest.backtester      import rodar_backtest, backtest_lote
@@ -52,8 +52,7 @@ def analisar(ticker: str, detalhe: bool = False, preco_compra: float = 0) -> dic
     else:
         fund = get_fundamentos(ticker_sa)
         tec  = get_dados_tecnicos_completos(ticker_sa)
-        if not fund.get("preco"):
-            fund["preco"] = get_preco_atual(ticker_sa)
+        fund = com_preco_recente(fund, get_preco_atual(ticker_sa), tec.get("preco"))
         for campo in ("eps_growth", "beta", "momentum_12m", "momentum_3m"):
             if tec.get(campo) is not None and fund.get(campo) is None:
                 fund[campo] = tec[campo]
