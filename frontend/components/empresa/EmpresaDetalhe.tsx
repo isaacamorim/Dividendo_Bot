@@ -9,10 +9,12 @@ import Card from "@/components/ui/Card";
 import { Avisos, ErroBloco, Esqueleto } from "./Estados";
 import BotaoGpt from "./BotaoGpt";
 import Cabecalho from "./Cabecalho";
+import ComparacaoCard from "./ComparacaoCard";
 import EvolucaoNota from "./EvolucaoNota";
 import GraficoPreco from "./GraficoPreco";
 import IndicadoresCard from "./IndicadoresCard";
 import MinhaPosicaoCard from "./MinhaPosicaoCard";
+import NegocioCards from "./NegocioCards";
 import PrecoReferencias from "./PrecoReferencias";
 import ProventosCard from "./ProventosCard";
 import Rentabilidade from "./Rentabilidade";
@@ -64,11 +66,13 @@ export default function EmpresaDetalhe({ ticker }: { ticker: string }) {
           <Rentabilidade valores={dados.rentabilidade} />
           <PrecoReferencias empresa={dados} />
           {dados.minha_posicao && <MinhaPosicaoCard posicao={dados.minha_posicao} />}
+          <ComparacaoCard ticker={ticker} fii={dados.tipo === "FII"} />
           <IndicadoresCard empresa={dados} />
+          <NegocioCards empresa={dados} />
         </>
       )}
 
-      <ProventosCard ticker={ticker} />
+      <ProventosCard ticker={ticker} preco={dados?.preco} />
       <EvolucaoNota ticker={ticker} />
 
       <p className="border-t border-line pt-4 text-xs leading-relaxed text-zinc-400">

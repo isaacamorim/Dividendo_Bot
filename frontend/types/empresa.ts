@@ -131,3 +131,22 @@ export interface ProventosResponse {
   pagamentos: { data_com: string; valor: number }[] | null;
   avisos: string[] | null;
 }
+
+export type PeriodoComparacao = "1a" | "2a" | "5a" | "10a";
+
+export interface SerieComparacao {
+  /** A primeira série traz o código da própria empresa; as demais, CDI, IPCA, IBOV... */
+  codigo: string;
+  nome: string;
+  variacao_pct: Num;
+  valor_final_1000: Num;
+  pontos: { data: string; variacao_pct: Num }[];
+}
+
+export interface ComparacaoResponse {
+  ticker: string;
+  periodo: PeriodoComparacao;
+  inicio: string | null;
+  series: SerieComparacao[];
+  avisos: string[] | null;
+}

@@ -134,28 +134,8 @@ function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
       ],
     },
     {
-      titulo: "Margens e eficiência",
+      titulo: "Eficiência e crescimento",
       itens: [
-        {
-          nome: "Margem bruta",
-          valor: pct(x?.margem_bruta),
-          explica: "O que sobra da receita depois do custo de produzir.",
-        },
-        {
-          nome: "Margem EBITDA",
-          valor: pct(x?.margem_ebitda),
-          explica: "Parte da receita que vira geração de caixa da operação.",
-        },
-        {
-          nome: "Margem operacional",
-          valor: pct(x?.margem_operacional),
-          explica: "O que sobra da receita depois das despesas da operação.",
-        },
-        {
-          nome: "Margem líquida",
-          valor: pct(x?.margem_liquida),
-          explica: "Parte da receita que vira lucro no fim da conta.",
-        },
         {
           nome: "ROA",
           valor: pct(x?.roa),
@@ -169,19 +149,8 @@ function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
       ],
     },
     {
-      titulo: "Dívida e caixa",
+      titulo: "Endividamento",
       itens: [
-        {
-          nome: "Dívida bruta",
-          valor: brlCompacto(x?.divida_bruta),
-          explica: "Total de empréstimos e financiamentos.",
-        },
-        { nome: "Caixa", valor: brlCompacto(x?.caixa), explica: "Dinheiro disponível." },
-        {
-          nome: "Dívida líquida",
-          valor: brlCompacto(x?.divida_liquida),
-          explica: "Dívida menos o caixa. Negativa quando há mais dinheiro que dívida.",
-        },
         {
           nome: "Dívida líquida / EBITDA",
           valor: comX(x?.divida_liquida_ebitda),
@@ -200,27 +169,12 @@ function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
       ],
     },
     {
-      titulo: "Tamanho e resultados",
+      titulo: "Tamanho e liquidez",
       itens: [
         {
           nome: "Valor de mercado",
           valor: brlCompacto(x?.valor_mercado),
           explica: `Quanto vale somando ${papel === "cota" ? "todas as cotas" : "todas as ações"}.`,
-        },
-        {
-          nome: "Receita em 12 meses",
-          valor: brlCompacto(x?.receita_12m),
-          explica: "Total de vendas no período.",
-        },
-        {
-          nome: "EBITDA em 12 meses",
-          valor: brlCompacto(x?.ebitda_12m),
-          explica: "Resultado da operação antes de juros, impostos e depreciação.",
-        },
-        {
-          nome: "Lucro em 12 meses",
-          valor: brlCompacto(x?.lucro_12m),
-          explica: "O que sobrou depois de todas as contas.",
         },
         {
           nome: "Volume médio por dia",

@@ -1,21 +1,8 @@
 import { Empresa, MetodoPreco } from "@/types/empresa";
 import Card from "@/components/ui/Card";
+import Barra from "./Barra";
 import { brl, corVar, pct, pctSinal } from "./formato";
 import { Vazio } from "./Estados";
-
-function Barra({ rotulo, valor, max, cor }: { rotulo: string; valor: number; max: number; cor: string }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
-        <span className="text-zinc-300">{rotulo}</span>
-        <span className="font-semibold tabular-nums text-zinc-50">{brl(valor)}</span>
-      </div>
-      <div className="mt-1.5 h-2.5 rounded-r bg-zinc-800" aria-hidden>
-        <div className={`h-full rounded-r ${cor}`} style={{ width: `${(valor / max) * 100}%` }} />
-      </div>
-    </div>
-  );
-}
 
 const METODOS: Record<MetodoPreco, string> = {
   graham: "Pelo lucro e patrimônio (Graham)",
@@ -49,8 +36,14 @@ function PrecoJusto({ empresa: e }: { empresa: Empresa }) {
           </>
         )}
       </p>
-      <Barra rotulo="Preço atual" valor={e.preco} max={max} cor="bg-brand-500" />
-      <Barra rotulo="Preço justo estimado" valor={justo} max={max} cor="bg-zinc-400" />
+      <Barra rotulo="Preço atual" texto={brl(e.preco)} valor={e.preco} max={max} />
+      <Barra
+        rotulo="Preço justo estimado"
+        texto={brl(justo)}
+        valor={justo}
+        max={max}
+        cor="bg-zinc-400"
+      />
       {metodos.length > 0 && (
         <dl className="space-y-1.5 border-t border-line pt-3 text-[13px]">
           {metodos.map((m) => (
