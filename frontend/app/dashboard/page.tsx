@@ -123,7 +123,7 @@ export default function Dashboard() {
               </Link>
             )}
             <a
-              href="http://191.252.217.250:3002"
+              href="https://www.trader-on.com"
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
@@ -194,7 +194,7 @@ export default function Dashboard() {
                 </Link>
               )}
               <a
-                href="http://191.252.217.250:3002"
+                href="https://www.trader-on.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuAberto(false)}
