@@ -142,6 +142,11 @@ export default function Carteira() {
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Posições */}
             <div className="lg:col-span-2">
+            {!dados.posicoes.length && (
+              <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-400">
+                Sua carteira está vazia. Adicione a primeira posição no formulário abaixo. Só você vê o que registrar aqui.
+              </p>
+            )}
             {/* Tabela — sm+ */}
             <div className="hidden overflow-x-auto rounded-xl border border-zinc-800 sm:block">
               <table className="w-full text-sm">
@@ -226,7 +231,7 @@ export default function Carteira() {
             </div>
 
             {/* Pizza */}
-            <CarteiraPie posicoes={dados.posicoes} />
+            {dados.posicoes.length > 0 && <CarteiraPie posicoes={dados.posicoes} />}
           </div>
 
           {msg && (

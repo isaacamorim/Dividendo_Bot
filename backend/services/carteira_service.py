@@ -21,10 +21,11 @@ from backend.models.carteira import DividendoRecebido, Posicao
 _ARQ_NULO = os.path.join(os.path.dirname(__file__), "__carteira_none__.json")
 
 
-def _carteira_do_banco(db) -> Carteira:
+def _carteira_do_banco(db, user_id: int) -> Carteira:
     c = Carteira(arquivo=_ARQ_NULO)
     dados = {"posicoes": {}, "dividendos": [], "historico": []}
-    for p in db.query(Posicao).order_by(Posicao.data_compra).all():
+    for p in (db.query(Posicao).filter(Posicao.user_id == user_id)
+                .order_by(Posicao.data_compra).all()):
         d = dados["posicoes"].setdefault(p.ticker, {"lotes": [], "dividendos_recebidos": 0.0})
         d["lotes"].append({
             "data": p.data_compra.isoformat(),
@@ -32,15 +33,16 @@ def _carteira_do_banco(db) -> Carteira:
             "qtd": p.quantidade,
             "nota": p.nota or "",
         })
-    for dv in db.query(DividendoRecebido).all():
+    for dv in db.query(DividendoRecebido).filter(DividendoRecebido.user_id == user_id).all():
         d = dados["posicoes"].setdefault(dv.ticker, {"lotes": [], "dividendos_recebidos": 0.0})
         d["dividendos_recebidos"] = round(d["dividendos_recebidos"] + float(dv.total), 2)
     c._dados = dados
     return c
 
 
-def resumo_carteira(db) -> dict:
-    c = _carteira_do_banco(db)
+def resumo_carteira(db, user_id: int) -> dict:
+    """Resumo da carteira de UM usuário."""
+    c = _carteira_do_banco(db, user_id)
 
     precos = {}
     for p in c.posicoes():
