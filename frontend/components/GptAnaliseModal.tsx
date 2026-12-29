@@ -8,6 +8,18 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 const bolinhas = (c: string) => (c === "alta" ? "●●●" : c === "media" ? "●●○" : "●○○");
 const rotuloConf = (c: string) => (c === "alta" ? "Alta" : c === "media" ? "Média" : "Baixa");
 
+const ERRO_PADRAO = "Análise indisponível no momento. Tente de novo mais tarde.";
+const MENSAGEM_ERRO: Record<string, string> = {
+  sem_credito: "💳 Sem crédito na OpenAI. Adicione crédito na conta para voltar a usar a análise.",
+  chave_invalida: "🔑 A OpenAI recusou a chave de acesso. Ela precisa ser trocada no servidor.",
+  sem_chave: "🔑 A chave da OpenAI não está configurada no servidor.",
+  limite: "⏳ Muitas análises em pouco tempo. Aguarde um minuto e tente de novo.",
+  timeout: "⏳ A OpenAI demorou demais para responder. Tente de novo.",
+  sem_dados: "Este ativo ainda não tem scan salvo. Rode um scan e tente de novo.",
+  sessao: "Sua sessão expirou. Entre de novo para usar a análise.",
+  sem_permissao: "Seu usuário não tem permissão para usar a análise GPT.",
+};
+
 export default function GptAnaliseModal({
   ticker,
   onClose,
@@ -17,7 +29,7 @@ export default function GptAnaliseModal({
 }) {
   const [data, setData] = useState<GptResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [erro, setErro] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -26,12 +38,15 @@ export default function GptAnaliseModal({
         const resp = await fetch(`${API}/scan/analisar-gpt/${ticker}`, {
           credentials: "include",
         });
+        if (!vivo) return;
+        if (resp.status === 401) return setErro("sessao");
+        if (resp.status === 403) return setErro("sem_permissao");
         const d: GptResponse = await resp.json();
         if (!vivo) return;
-        if (!resp.ok || !d.disponivel || !d.analise) setErro(true);
+        if (!resp.ok || !d.disponivel || !d.analise) setErro(d.motivo ?? "erro");
         else setData(d);
       } catch {
-        if (vivo) setErro(true);
+        if (vivo) setErro("erro");
       } finally {
         if (vivo) setLoading(false);
       }
@@ -64,7 +79,7 @@ export default function GptAnaliseModal({
           </div>
         ) : erro || !a ? (
           <p className="py-10 text-center text-sm text-zinc-400">
-            Análise indisponível no momento.
+            {MENSAGEM_ERRO[erro ?? ""] ?? ERRO_PADRAO}
           </p>
         ) : (
           <div className="space-y-4 text-sm">
