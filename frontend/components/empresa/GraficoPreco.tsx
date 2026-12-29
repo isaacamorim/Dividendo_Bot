@@ -280,7 +280,7 @@ function Comparacao({ d, ticker }: { d: PrecosResponse; ticker: string }) {
         </LineChart>
       </ResponsiveContainer>
       <p className="text-xs text-zinc-400">
-        Os dois começam em 0% no início do período. Não inclui dividendos.
+        Os dois começam em 0% no início do período.
       </p>
     </div>
   );
@@ -340,6 +340,10 @@ export default function GraficoPreco({ ticker }: { ticker: string }) {
           className={`transition-opacity ${carregando ? "opacity-50" : ""}`}
         >
           {modo === "preco" ? <Precos d={dados} /> : <Comparacao d={dados} ticker={ticker} />}
+          <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+            Preços passados ajustados por dividendos e desdobramentos: podem ser menores que os
+            negociados na época, e a variação já conta os dividendos pagos.
+          </p>
           {dados.avisos && dados.avisos.length > 0 && (
             <div className="mt-4">
               <Avisos avisos={dados.avisos} />

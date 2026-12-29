@@ -30,6 +30,17 @@ export const compacto = (v: V) =>
     ? VAZIO
     : v.toLocaleString("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 
+/** Valores grandes em reais: R$ 512,3 bi */
+export const brlCompacto = (v: V) =>
+  falta(v)
+    ? VAZIO
+    : v.toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      });
+
 /** Verde para ganho, vermelho para perda, neutro para zero ou sem dado. */
 export const corVar = (v: V) => (falta(v) || v === 0 ? "text-zinc-50" : v > 0 ? "text-up" : "text-down");
 

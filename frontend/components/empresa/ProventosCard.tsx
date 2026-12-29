@@ -25,10 +25,15 @@ const PRIMEIROS = 6;
 
 function Resumo({ d }: { d: ProventosResponse }) {
   const freq = d.frequencia ? d.frequencia[0].toUpperCase() + d.frequencia.slice(1) : VAZIO;
-  const itens = [
+  const itens: { rotulo: string; valor: string; cor?: string }[] = [
     { rotulo: "Últimos 12 meses", valor: brl(d.total_12m) },
     { rotulo: "Yield em 12 meses", valor: pct(d.dy_12m) },
-    { rotulo: "Média anual (5 anos)", valor: brl(d.media_anual_5a) },
+    d.media_anual_5a == null && d.media_disponivel
+      ? {
+          rotulo: `Média anual (${d.media_disponivel.anos} ${d.media_disponivel.anos === 1 ? "ano" : "anos"})`,
+          valor: brl(d.media_disponivel.valor),
+        }
+      : { rotulo: "Média anual (5 anos)", valor: brl(d.media_anual_5a) },
     {
       rotulo: "Crescimento ao ano (5 anos)",
       valor: pctSinal(d.crescimento_5a_pct),

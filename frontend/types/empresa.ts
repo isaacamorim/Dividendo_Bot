@@ -26,6 +26,33 @@ export interface Tecnico {
   tendencia: "ALTA" | "BAIXA" | null;
 }
 
+/** Complementares: a API pode não mandar o objeto, e qualquer valor pode ser null. */
+export interface IndicadoresExtras {
+  vpa: Num;
+  psr: Num;
+  ev_ebitda: Num;
+  margem_bruta: Num;
+  margem_ebitda: Num;
+  margem_operacional: Num;
+  margem_liquida: Num;
+  roa: Num;
+  crescimento_receita: Num;
+  liquidez_corrente: Num;
+  divida_liquida_ebitda: Num;
+  divida_bruta_patrimonio: Num;
+  valor_mercado: Num;
+  receita_12m: Num;
+  lucro_12m: Num;
+  ebitda_12m: Num;
+  divida_bruta: Num;
+  caixa: Num;
+  divida_liquida: Num;
+  volume_financeiro_medio: Num;
+}
+
+export type Janela = "1m" | "3m" | "6m" | "12m" | "24m";
+export type MetodoPreco = "graham" | "ddm" | "pl_justo";
+
 export interface MinhaPosicao {
   qtd: Num;
   pm: Num;
@@ -48,12 +75,22 @@ export interface Empresa {
   atualizado_em: string | null;
   faixa_52s: { min: Num; max: Num } | null;
   indicadores: Indicadores | null;
-  valuation: { preco_justo: Num; upside: Num; div_estimado: Num } | null;
+  indicadores_extras?: Partial<IndicadoresExtras> | null;
+  /** Variação em %, com proventos. */
+  rentabilidade?: Partial<Record<Janela, Num>> | null;
+  valuation: {
+    preco_justo: Num;
+    upside: Num;
+    div_estimado: Num;
+    metodos?: Partial<Record<MetodoPreco, Num>> | null;
+  } | null;
   analise: {
     score: Num;
     sinal: Sinal | null;
     estrategia: string | null;
     data: string | null;
+    /** "scan": nota gravada. "agora": calculada na hora, fora do histórico. */
+    origem?: "scan" | "agora";
   } | null;
   tecnico: Tecnico | null;
   minha_posicao: MinhaPosicao | null;
@@ -87,6 +124,8 @@ export interface ProventosResponse {
   dy_12m: Num;
   media_anual_5a: Num;
   crescimento_5a_pct: Num;
+  /** Média dos anos fechados que existem, para quando faltam os 5 completos. */
+  media_disponivel?: { anos: number; valor: number } | null;
   frequencia: string | null;
   por_ano: { ano: number; total: number; parcial: boolean }[] | null;
   pagamentos: { data_com: string; valor: number }[] | null;

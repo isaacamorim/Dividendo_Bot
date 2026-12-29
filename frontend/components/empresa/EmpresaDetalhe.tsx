@@ -15,6 +15,7 @@ import IndicadoresCard from "./IndicadoresCard";
 import MinhaPosicaoCard from "./MinhaPosicaoCard";
 import PrecoReferencias from "./PrecoReferencias";
 import ProventosCard from "./ProventosCard";
+import Rentabilidade from "./Rentabilidade";
 
 export default function EmpresaDetalhe({ ticker }: { ticker: string }) {
   const { dados, erro, carregando, tentarDeNovo } = useApi<Empresa>(
@@ -60,6 +61,7 @@ export default function EmpresaDetalhe({ ticker }: { ticker: string }) {
 
       {dados && (
         <>
+          <Rentabilidade valores={dados.rentabilidade} />
           <PrecoReferencias empresa={dados} />
           {dados.minha_posicao && <MinhaPosicaoCard posicao={dados.minha_posicao} />}
           <IndicadoresCard empresa={dados} />

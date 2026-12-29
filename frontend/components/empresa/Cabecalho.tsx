@@ -62,7 +62,9 @@ export default function Cabecalho({ empresa: e }: { empresa: Empresa }) {
           rotulo="Nota do bot"
           nota={
             e.analise
-              ? `De 0 a 10${e.analise.data ? `, em ${diaMesAno(e.analise.data)}` : ""}`
+              ? e.analise.origem === "agora"
+                ? "De 0 a 10, calculada agora"
+                : `De 0 a 10${e.analise.data ? `, em ${diaMesAno(e.analise.data)}` : ""}`
               : "Ainda não avaliada pelo bot"
           }
         >

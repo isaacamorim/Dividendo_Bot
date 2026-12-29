@@ -1,4 +1,4 @@
-import { Empresa } from "@/types/empresa";
+import { Empresa, MetodoPreco } from "@/types/empresa";
 import Card from "@/components/ui/Card";
 import { brl, corVar, pct, pctSinal } from "./formato";
 import { Vazio } from "./Estados";
@@ -17,6 +17,12 @@ function Barra({ rotulo, valor, max, cor }: { rotulo: string; valor: number; max
   );
 }
 
+const METODOS: Record<MetodoPreco, string> = {
+  graham: "Pelo lucro e patrimônio (Graham)",
+  ddm: "Pelos dividendos",
+  pl_justo: "Pelo P/L típico do setor",
+};
+
 function PrecoJusto({ empresa: e }: { empresa: Empresa }) {
   const justo = e.valuation?.preco_justo;
   if (e.preco == null || e.preco <= 0 || justo == null || justo <= 0) {
@@ -26,6 +32,10 @@ function PrecoJusto({ empresa: e }: { empresa: Empresa }) {
   }
   const upside = e.valuation?.upside ?? (justo / e.preco - 1) * 100;
   const max = Math.max(e.preco, justo);
+  const metodos = (Object.keys(METODOS) as MetodoPreco[]).flatMap((m) => {
+    const valor = e.valuation?.metodos?.[m];
+    return valor == null ? [] : [{ nome: METODOS[m], valor }];
+  });
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-300">
@@ -41,9 +51,21 @@ function PrecoJusto({ empresa: e }: { empresa: Empresa }) {
       </p>
       <Barra rotulo="Preço atual" valor={e.preco} max={max} cor="bg-brand-500" />
       <Barra rotulo="Preço justo estimado" valor={justo} max={max} cor="bg-zinc-400" />
+      {metodos.length > 0 && (
+        <dl className="space-y-1.5 border-t border-line pt-3 text-[13px]">
+          {metodos.map((m) => (
+            <div key={m.nome} className="flex justify-between gap-3">
+              <dt className="text-zinc-400">{m.nome}</dt>
+              <dd className="whitespace-nowrap tabular-nums text-zinc-200">{brl(m.valor)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p className="text-xs leading-relaxed text-zinc-400">
-        Preço justo é uma conta do bot com base em lucro, patrimônio e dividendos. É uma estimativa,
-        não uma previsão.
+        {metodos.length > 1
+          ? "O preço justo é a média ponderada dessas contas."
+          : "Preço justo é uma conta do bot com base em lucro, patrimônio e dividendos."}{" "}
+        É uma estimativa, não uma previsão.
       </p>
     </div>
   );
