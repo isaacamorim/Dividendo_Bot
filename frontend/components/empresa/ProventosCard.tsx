@@ -17,7 +17,7 @@ import { useApi } from "@/hooks/useApi";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { COR, EIXO, GRADE, TOOLTIP } from "@/components/ui/grafico";
-import { PrecoTeto, Radar } from "./DividendosExtras";
+import { NumeroMagico, PrecoTeto, Radar } from "./DividendosExtras";
 import { Avisos, ErroBloco, Esqueleto, Vazio } from "./Estados";
 import { brl, corVar, diaMesAno, num, pct, pctSinal, VAZIO } from "./formato";
 
@@ -155,10 +155,11 @@ function Pagamentos({ d }: { d: ProventosResponse }) {
 
 export default function ProventosCard({
   ticker,
-  preco,
+  qtd,
 }: {
   ticker: string;
-  preco: number | null | undefined;
+  /** Quantas o usuário tem, se tiver. */
+  qtd: number | null | undefined;
 }) {
   const { dados, erro, carregando, tentarDeNovo } = useApi<ProventosResponse>(
     `/proventos/${encodeURIComponent(ticker)}`,
@@ -187,8 +188,9 @@ export default function ProventosCard({
             <PorAno d={dados} />
             <Pagamentos d={dados} />
           </div>
-          <Radar d={dados} />
-          <PrecoTeto media={dados.media_anual_5a} preco={preco} />
+          <Radar radar={dados.radar} />
+          <NumeroMagico magico={dados.numero_magico} qtd={qtd} />
+          <PrecoTeto teto={dados.preco_teto_bazin} />
           <Avisos avisos={dados.avisos} />
         </div>
       )}

@@ -118,6 +118,12 @@ export interface PrecosResponse {
   avisos?: string[] | null;
 }
 
+export interface ContaCotas {
+  rendimento: number;
+  cotas: number;
+  investimento: number;
+}
+
 export interface ProventosResponse {
   ticker: string;
   total_12m: Num;
@@ -129,6 +135,22 @@ export interface ProventosResponse {
   frequencia: string | null;
   por_ano: { ano: number; total: number; parcial: boolean }[] | null;
   pagamentos: { data_com: string; valor: number }[] | null;
+  /** Em quantos dos últimos `anos` houve data-com em cada mês. Não é o mês do pagamento. */
+  radar?: { anos: number; meses: { mes: number; vezes: number }[]; aviso: string } | null;
+  preco_teto_bazin?: {
+    valor: number;
+    yield_alvo_pct: number;
+    preco_atual: number;
+    diferenca_pct: number;
+    aviso: string;
+  } | null;
+  /** Só FII que paga todo mês. */
+  numero_magico?: {
+    preco_atual: number;
+    ultimo: ContaCotas & { data_com: string };
+    media_12m: ContaCotas;
+    aviso: string;
+  } | null;
   avisos: string[] | null;
 }
 

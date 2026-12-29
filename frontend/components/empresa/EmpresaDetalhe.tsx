@@ -72,7 +72,7 @@ export default function EmpresaDetalhe({ ticker }: { ticker: string }) {
         </>
       )}
 
-      <ProventosCard ticker={ticker} preco={dados?.preco} />
+      <ProventosCard ticker={ticker} qtd={dados?.minha_posicao?.qtd} />
       <EvolucaoNota ticker={ticker} />
 
       <p className="border-t border-line pt-4 text-xs leading-relaxed text-zinc-400">
