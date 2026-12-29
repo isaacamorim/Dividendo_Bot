@@ -1,7 +1,9 @@
 """GET /empresa/{ticker} e /precos. SQLite em memória e Yahoo simulado (não toca em nada real)."""
 
+import io
 import json
 from datetime import date, timedelta
+from urllib.error import HTTPError
 
 import pytest
 
@@ -21,7 +23,7 @@ from backend.models.snapshot import Snapshot  # noqa: E402
 from backend.models.user import User  # noqa: E402
 from backend.models.watchlist import Watchlist  # noqa: E402
 from backend.security import criar_access_token  # noqa: E402
-from backend.services import empresa_service, scanner  # noqa: E402
+from backend.services import comparacao_service, empresa_service, scanner  # noqa: E402
 from data import cache as mod_cache  # noqa: E402
 from data import fundamentals, market_data  # noqa: E402
 
@@ -41,6 +43,8 @@ class Yahoo:
         self.sem_info = False
         self.ultimo_nan = False
         self.recusa_2y = False
+        self.sem_bcb = False
+        self.bcb = []
         self.existe = {"TAEE11.SA", "BBAS3.SA", "HGLG11.SA", "^BVSP"}
         self.info = dict(INFO)
         self.pregoes = 7000
@@ -90,6 +94,17 @@ def yahoo(monkeypatch, tmp_path):
     monkeypatch.setattr(market_data, "_cache_hist", {})
     monkeypatch.setattr(fundamentals, "cache", mod_cache.Cache(str(tmp_path / "fund")))
     monkeypatch.setattr(empresa_service, "_memo", {})
+
+    def _bcb(url, timeout):
+        if y.fora or y.sem_bcb:
+            raise OSError("fora")
+        y.bcb.append(url)
+        serie = "0.05" if ".12/" in url else "0.4"
+        de = url.split("dataInicial=")[1][:10]
+        if ".433/" in url and len([u for u in y.bcb if ".433/" in u]) > 1:
+            raise HTTPError(url, 404, "sem dados no periodo", {}, None)     # mês sem IPCA
+        return io.StringIO(json.dumps([{"data": de, "valor": serie}]))
+    monkeypatch.setattr(comparacao_service, "urlopen", _bcb)
     return y
 
 
@@ -346,3 +361,41 @@ async def test_consulta_nao_grava_nada(banco, yahoo):
     await _get("/empresa/TAEE11/precos?periodo=max")
     for tabela in (Snapshot, Alerta, Watchlist, Posicao):
         assert banco.query(tabela).count() == 0
+
+
+FUNDOS = {"DIVO11.SA", "SMAL11.SA", "XFIX11.SA", "IVVB11.SA", "BZ=F", "BRL=X"}
+
+
+async def test_comparacao(banco, yahoo):
+    yahoo.existe |= FUNDOS
+    r = await _get("/empresa/TAEE11/comparacao?periodo=5a")
+    assert [s["codigo"] for s in r["series"]] == [
+        "TAEE11", "CDI", "IPCA", "IBOV", "IDIV", "SMLL", "IFIX", "SP500"] and r["avisos"] == []
+    datas = [p["data"] for p in r["series"][0]["pontos"]]
+    assert r["inicio"] == datas[0] and 255 < len(datas) < 268
+    for s in r["series"]:
+        assert [p["data"] for p in s["pontos"]] == datas and s["pontos"][0]["variacao_pct"] == 0
+        assert s["valor_final_1000"] == pytest.approx(1000 + 10 * s["variacao_pct"])
+    downloads, bcb = len(yahoo.downloads), len(yahoo.bcb)
+    await _get("/empresa/TAEE11/comparacao?periodo=5a")
+    assert (len(yahoo.downloads), len(yahoo.bcb)) == (downloads, bcb)
+
+
+async def test_comparacao_brent_so_para_petroleo(banco, yahoo):
+    yahoo.existe |= FUNDOS | {"PETR4.SA"}
+    r = await _get("/empresa/PETR4/comparacao?periodo=1a")
+    assert r["series"][-1]["codigo"] == "BRENT"
+
+
+async def test_comparacao_com_fontes_fora(banco, yahoo):
+    yahoo.sem_bcb = True
+    r = await _get("/empresa/TAEE11/comparacao?periodo=1a")
+    assert [s["codigo"] for s in r["series"]] == ["TAEE11", "IBOV"] and "CDI" in r["avisos"][0]
+    yahoo.fora = True
+    empresa_service._memo.clear()
+    market_data._cache_hist.clear()
+    r = await _get("/empresa/TAEE11/comparacao?periodo=1a")
+    assert r["series"] == [] and r["avisos"]
+    await _get("/empresa/ZZZZ3/comparacao", status=404)
+    await _get("/empresa/TAEE11/comparacao?periodo=3a", status=400)
+    await _get("/empresa/TAEE11/comparacao", None, 401)

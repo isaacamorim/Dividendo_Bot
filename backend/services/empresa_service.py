@@ -346,6 +346,12 @@ def _ultimo_snapshot(db, tk: str):
               .order_by(Snapshot.data.desc()).first())
 
 
+def exigir_conhecida(db, tk: str) -> None:
+    """Sem preço no Yahoo: ou ele está fora, ou o código não existe."""
+    if not (b3_catalogo.ativo_da_b3(tk) or _na_watchlist(db, tk) or _ultimo_snapshot(db, tk)):
+        raise EmpresaNaoEncontrada(tk)
+
+
 def _minha_posicao(carteira, tk: str, preco) -> dict | None:
     p = next((p for p in carteira.resumo({tk: preco})["posicoes"] if p["ticker"] == tk), None)
     if not p or not p["qtd"]:
@@ -521,8 +527,7 @@ def precos(db, tk: str, periodo: str) -> dict:
     if serie:
         avisos += _aviso_cotacao_velha(serie)
     else:
-        if not (b3_catalogo.ativo_da_b3(tk) or _na_watchlist(db, tk) or _ultimo_snapshot(db, tk)):
-            raise EmpresaNaoEncontrada(tk)
+        exigir_conhecida(db, tk)
         avisos.append("Não consegui o histórico de preços agora. Tente de novo em alguns minutos.")
     grafico = montar_pontos(serie, periodo)
     ibov = []

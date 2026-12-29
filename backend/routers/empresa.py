@@ -4,6 +4,8 @@ backend/routers/empresa.py — Página de detalhes de uma empresa (só leitura, 
 GET /empresa/{ticker}                 preço, indicadores, valuation, análise, técnico
                                       e a posição do próprio usuário
 GET /empresa/{ticker}/precos?periodo= série para o gráfico (1m, 6m, 1a, 5a, max) + Ibovespa
+GET /empresa/{ticker}/comparacao?periodo= R$ 1.000 na empresa x CDI, IPCA e índices
+                                      (1a, 2a, 5a, 10a)
 
 Endpoints `def` de propósito: o yfinance é lento e aqui roda no threadpool.
 """
@@ -16,7 +18,7 @@ from data import b3_catalogo
 from backend.db import get_db
 from backend.deps import usuario_db
 from backend.models.user import User
-from backend.services import empresa_service
+from backend.services import comparacao_service, empresa_service
 
 router = APIRouter(prefix="/empresa", tags=["empresa"])
 
@@ -27,6 +29,12 @@ def _codigo(ticker: str) -> str:
         raise HTTPException(status_code=400, detail=(
             "Código inválido. Use o código da B3, como PETR4 ou HGLG11"))
     return tk
+
+
+def _periodo(periodo: str, aceitos) -> None:
+    if periodo not in aceitos:
+        raise HTTPException(status_code=400, detail=(
+            f"Período inválido. Use um destes: {', '.join(aceitos)}"))
 
 
 def _nao_encontrada(tk: str) -> HTTPException:
@@ -46,10 +54,19 @@ def detalhes(ticker: str, db: Session = Depends(get_db), user: User = Depends(us
 def precos(ticker: str, periodo: str = Query("1a"), db: Session = Depends(get_db),
            user: User = Depends(usuario_db)):
     tk = _codigo(ticker)
-    if periodo not in empresa_service.PERIODOS:
-        raise HTTPException(status_code=400, detail=(
-            f"Período inválido. Use um destes: {', '.join(empresa_service.PERIODOS)}"))
+    _periodo(periodo, empresa_service.PERIODOS)
     try:
         return empresa_service.precos(db, tk, periodo)
+    except empresa_service.EmpresaNaoEncontrada:
+        raise _nao_encontrada(tk)
+
+
+@router.get("/{ticker}/comparacao")
+def comparacao(ticker: str, periodo: str = Query("5a"), db: Session = Depends(get_db),
+               user: User = Depends(usuario_db)):
+    tk = _codigo(ticker)
+    _periodo(periodo, comparacao_service.PERIODOS)
+    try:
+        return comparacao_service.comparacao(db, tk, periodo)
     except empresa_service.EmpresaNaoEncontrada:
         raise _nao_encontrada(tk)
