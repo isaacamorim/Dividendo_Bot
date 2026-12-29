@@ -10,6 +10,8 @@ import {
   YAxis,
 } from "recharts";
 import { HistoricoPonto } from "@/types";
+import Card from "@/components/ui/Card";
+import { COR, EIXO, GRADE, TOOLTIP } from "@/components/ui/grafico";
 
 const ddmm = (d: string) => {
   const p = d.split("-");
@@ -19,33 +21,37 @@ const ddmm = (d: string) => {
 export default function ScoreChart({ serie }: { serie: HistoricoPonto[] }) {
   if (serie.length <= 1) {
     return (
-      <div className="flex h-72 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center text-sm text-zinc-500">
+      <Card className="flex h-72 items-center justify-center text-center text-sm text-zinc-400">
         Mais dados disponíveis após alguns dias de execução
-      </div>
+      </Card>
     );
   }
 
   const dados = serie.map((p) => ({ ...p, dataFmt: ddmm(p.data) }));
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-400">Score no tempo</h3>
+    <Card titulo="Score no tempo">
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={dados}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-          <XAxis dataKey="dataFmt" stroke="#71717a" fontSize={12} />
-          <YAxis domain={[0, 10]} stroke="#71717a" fontSize={12} />
+          <CartesianGrid {...GRADE} />
+          <XAxis dataKey="dataFmt" {...EIXO} minTickGap={24} />
+          <YAxis domain={[0, 10]} {...EIXO} width={40} />
           <Tooltip
-            contentStyle={{ background: "#18181b", border: "1px solid #3f3f46", borderRadius: 8 }}
-            labelStyle={{ color: "#a1a1aa" }}
+            {...TOOLTIP}
             formatter={(value, _name, item) => [
               `${value} (${(item as { payload: { sinal: string } }).payload.sinal})`,
               "Score",
             ]}
           />
-          <Line type="monotone" dataKey="score" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+          <Line
+            type="monotone"
+            dataKey="score"
+            stroke={COR.principal}
+            strokeWidth={2}
+            dot={{ r: 2 }}
+          />
         </LineChart>
       </ResponsiveContainer>
-    </div>
+    </Card>
   );
 }

@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { CarteiraResumo } from "@/types";
 import CarteiraPie from "@/components/CarteiraPie";
+import Shell from "@/components/Shell";
+import { Ticker } from "@/components/AtivoLogo";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Carregando from "@/components/ui/Carregando";
+import { Input } from "@/components/ui/Input";
+import MetricGrid from "@/components/ui/MetricGrid";
+import Table, { trCls } from "@/components/ui/Table";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 const brl = (v: number) => `R$${v.toFixed(2)}`;
 const hoje = () => new Date().toISOString().slice(0, 10);
-const corVal = (v: number) => (v >= 0 ? "text-emerald-400" : "text-red-400");
-
-const inputCls =
-  "min-h-[44px] w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:min-h-0";
+const corVal = (v: number) => (v >= 0 ? "text-up" : "text-down");
 
 export default function Carteira() {
   const router = useRouter();
@@ -103,8 +107,12 @@ export default function Carteira() {
     ? [
         { label: "Total investido", value: brl(dados.total_investido), cor: "text-zinc-100" },
         { label: "Valor atual", value: brl(dados.total_atual), cor: "text-zinc-100" },
-        { label: "Lucro de capital", value: brl(dados.lucro_capital), cor: corVal(dados.lucro_capital) },
-        { label: "Dividendos", value: brl(dados.total_dividendos), cor: "text-emerald-400" },
+        {
+          label: "Lucro de capital",
+          value: brl(dados.lucro_capital),
+          cor: corVal(dados.lucro_capital),
+        },
+        { label: "Dividendos", value: brl(dados.total_dividendos), cor: "text-up" },
         {
           label: "Retorno total",
           value: `${dados.rent_total_pct >= 0 ? "+" : ""}${dados.rent_total_pct}%`,
@@ -114,120 +122,99 @@ export default function Carteira() {
     : [];
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-bold">💼 Minha Carteira</h1>
-        <Link
-          href="/dashboard"
-          className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
-        >
-          ← Dashboard
-        </Link>
-      </header>
-
+    <Shell titulo="Minha Carteira">
       {carregando ? (
-        <div className="animate-pulse text-zinc-500">Carregando carteira...</div>
+        <Carregando texto="Carregando carteira..." />
       ) : dados ? (
         <div className="space-y-6">
           {/* Cards de resumo */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {cards.map((c) => (
-              <div key={c.label} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-                <div className="text-xs uppercase tracking-wide text-zinc-500">{c.label}</div>
-                <div className={`mt-1 text-lg font-bold ${c.cor}`}>{c.value}</div>
-              </div>
-            ))}
-          </div>
+          <MetricGrid itens={cards} colunas="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
             {/* Posições */}
-            <div className="lg:col-span-2">
-            {!dados.posicoes.length && (
-              <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-400">
-                Sua carteira está vazia. Adicione a primeira posição no formulário abaixo. Só você vê o que registrar aqui.
-              </p>
-            )}
-            {/* Tabela — sm+ */}
-            <div className="hidden overflow-x-auto rounded-xl border border-zinc-800 sm:block">
-              <table className="w-full text-sm">
-                <thead className="bg-zinc-900 text-zinc-400">
-                  <tr>
-                    {["Ticker", "Qtd", "PM", "Atual", "Investido", "V.Atual", "Rent.%", "Div", "Ret.Tot%"].map(
-                      (h) => (
-                        <th key={h} className="px-3 py-2 text-left">
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {dados.posicoes.map((p) => (
-                    <tr
-                      key={p.ticker}
-                      className={`border-t border-zinc-800 ${
-                        p.rentabilidade_pct >= 0 ? "bg-emerald-950/20" : "bg-red-950/20"
-                      }`}
+            <div className="min-w-0">
+              {!dados.posicoes.length && (
+                <Card className="mb-3 text-sm text-zinc-300">
+                  Sua carteira está vazia. Adicione a primeira posição no formulário abaixo. Só você
+                  vê o que registrar aqui.
+                </Card>
+              )}
+              {/* Tabela — sm+ */}
+              <Table
+                className="hidden sm:block"
+                colunas={[
+                  "Ticker",
+                  "Qtd",
+                  "PM",
+                  "Atual",
+                  "Investido",
+                  "V.Atual",
+                  "Rent.%",
+                  "Div",
+                  "Ret.Tot%",
+                ]}
+              >
+                {dados.posicoes.map((p) => (
+                  <tr key={p.ticker} className={trCls}>
+                    <td className="px-2 xl:px-3 py-2">
+                      <Ticker ticker={p.ticker} />
+                    </td>
+                    <td className="px-2 xl:px-3 py-2">{p.qtd}</td>
+                    <td className="px-2 xl:px-3 py-2">{brl(p.pm)}</td>
+                    <td className="px-2 xl:px-3 py-2">{brl(p.preco_atual)}</td>
+                    <td className="px-2 xl:px-3 py-2">{brl(p.investido)}</td>
+                    <td className="px-2 xl:px-3 py-2">{brl(p.atual)}</td>
+                    <td
+                      className={`px-2 xl:px-3 py-2 font-semibold ${corVal(p.rentabilidade_pct)}`}
                     >
-                      <td className="px-3 py-2 font-medium">{p.ticker}</td>
-                      <td className="px-3 py-2">{p.qtd}</td>
-                      <td className="px-3 py-2">{brl(p.pm)}</td>
-                      <td className="px-3 py-2">{brl(p.preco_atual)}</td>
-                      <td className="px-3 py-2">{brl(p.investido)}</td>
-                      <td className="px-3 py-2">{brl(p.atual)}</td>
-                      <td className={`px-3 py-2 font-semibold ${corVal(p.rentabilidade_pct)}`}>
-                        {p.rentabilidade_pct >= 0 ? "+" : ""}
-                        {p.rentabilidade_pct}%
-                      </td>
-                      <td className="px-3 py-2">{brl(p.dividendos)}</td>
-                      <td className={`px-3 py-2 font-semibold ${corVal(p.rent_total_pct)}`}>
-                        {p.rent_total_pct >= 0 ? "+" : ""}
-                        {p.rent_total_pct}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Cards — mobile (<sm) */}
-            <div className="space-y-3 sm:hidden">
-              {dados.posicoes.map((p) => (
-                <div
-                  key={p.ticker}
-                  className={`rounded-xl border border-zinc-800 p-4 ${
-                    p.rentabilidade_pct >= 0 ? "bg-emerald-950/20" : "bg-red-950/20"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{p.ticker}</span>
-                    <span className={`text-sm font-semibold ${corVal(p.rent_total_pct)}`}>
-                      Ret. {p.rent_total_pct >= 0 ? "+" : ""}
+                      {p.rentabilidade_pct >= 0 ? "+" : ""}
+                      {p.rentabilidade_pct}%
+                    </td>
+                    <td className="px-2 xl:px-3 py-2">{brl(p.dividendos)}</td>
+                    <td className={`px-2 xl:px-3 py-2 font-semibold ${corVal(p.rent_total_pct)}`}>
+                      {p.rent_total_pct >= 0 ? "+" : ""}
                       {p.rent_total_pct}%
-                    </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
-                    <span>Qtd: {p.qtd}</span>
-                    <span>PM: {brl(p.pm)}</span>
-                    <span>Atual: {brl(p.preco_atual)}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
-                    <span>Investido: {brl(p.investido)}</span>
-                    <span>V.Atual: {brl(p.atual)}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
-                    <span>
-                      Rent.:{" "}
-                      <span className={`font-semibold ${corVal(p.rentabilidade_pct)}`}>
-                        {p.rentabilidade_pct >= 0 ? "+" : ""}
-                        {p.rentabilidade_pct}%
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+
+              {/* Cards — mobile (<sm) */}
+              <div className="space-y-3 sm:hidden">
+                {dados.posicoes.map((p) => (
+                  <div
+                    key={p.ticker}
+                    className="painel rounded-brand border border-line bg-surface-2 p-4 tabular-nums"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Ticker ticker={p.ticker} />
+                      <span className={`text-sm font-semibold ${corVal(p.rent_total_pct)}`}>
+                        Ret. {p.rent_total_pct >= 0 ? "+" : ""}
+                        {p.rent_total_pct}%
                       </span>
-                    </span>
-                    <span>Div: {brl(p.dividendos)}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
+                      <span>Qtd: {p.qtd}</span>
+                      <span>PM: {brl(p.pm)}</span>
+                      <span>Atual: {brl(p.preco_atual)}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
+                      <span>Investido: {brl(p.investido)}</span>
+                      <span>V.Atual: {brl(p.atual)}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
+                      <span>
+                        Rent.:{" "}
+                        <span className={`font-semibold ${corVal(p.rentabilidade_pct)}`}>
+                          {p.rentabilidade_pct >= 0 ? "+" : ""}
+                          {p.rentabilidade_pct}%
+                        </span>
+                      </span>
+                      <span>Div: {brl(p.dividendos)}</span>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
             </div>
 
             {/* Pizza */}
@@ -235,49 +222,96 @@ export default function Carteira() {
           </div>
 
           {msg && (
-            <p className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-emerald-400">{msg}</p>
+            <p className="rounded-md border border-line bg-surface-2 px-3 py-2.5 text-sm text-zinc-100">
+              {msg}
+            </p>
           )}
 
           {/* Formulários */}
           <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-zinc-400">Adicionar posição</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input className={inputCls} placeholder="Ticker" value={pTicker} onChange={(e) => setPTicker(e.target.value)} />
-                <input className={inputCls} placeholder="Preço" type="number" value={pPreco} onChange={(e) => setPPreco(e.target.value)} />
-                <input className={inputCls} placeholder="Quantidade" type="number" value={pQtd} onChange={(e) => setPQtd(e.target.value)} />
-                <input className={inputCls} type="date" value={pData} onChange={(e) => setPData(e.target.value)} />
-                <input className={`${inputCls} sm:col-span-2`} placeholder="Nota (opcional)" value={pNota} onChange={(e) => setPNota(e.target.value)} />
+            <Card titulo="Adicionar posição">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  className="w-full"
+                  placeholder="Ticker"
+                  value={pTicker}
+                  onChange={(e) => setPTicker(e.target.value)}
+                />
+                <Input
+                  className="w-full"
+                  placeholder="Preço"
+                  type="number"
+                  value={pPreco}
+                  onChange={(e) => setPPreco(e.target.value)}
+                />
+                <Input
+                  className="w-full"
+                  placeholder="Quantidade"
+                  type="number"
+                  value={pQtd}
+                  onChange={(e) => setPQtd(e.target.value)}
+                />
+                <Input
+                  className="w-full"
+                  type="date"
+                  value={pData}
+                  onChange={(e) => setPData(e.target.value)}
+                />
+                <Input
+                  className="w-full sm:col-span-2"
+                  placeholder="Nota (opcional)"
+                  value={pNota}
+                  onChange={(e) => setPNota(e.target.value)}
+                />
               </div>
-              <button
+              <Button
+                variant="primary"
+                size="md"
                 onClick={addPosicao}
                 disabled={!pTicker || !pPreco || !pQtd}
-                className="mt-3 min-h-[44px] w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 sm:min-h-0"
+                className="mt-4 w-full"
               >
                 Adicionar
-              </button>
-            </div>
+              </Button>
+            </Card>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-zinc-400">Registrar dividendo</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input className={inputCls} placeholder="Ticker" value={dTicker} onChange={(e) => setDTicker(e.target.value)} />
-                <input className={inputCls} placeholder="Valor/ação" type="number" value={dValor} onChange={(e) => setDValor(e.target.value)} />
-                <input className={`${inputCls} sm:col-span-2`} type="date" value={dData} onChange={(e) => setDData(e.target.value)} />
+            <Card titulo="Registrar dividendo">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  className="w-full"
+                  placeholder="Ticker"
+                  value={dTicker}
+                  onChange={(e) => setDTicker(e.target.value)}
+                />
+                <Input
+                  className="w-full"
+                  placeholder="Valor/ação"
+                  type="number"
+                  value={dValor}
+                  onChange={(e) => setDValor(e.target.value)}
+                />
+                <Input
+                  className="w-full sm:col-span-2"
+                  type="date"
+                  value={dData}
+                  onChange={(e) => setDData(e.target.value)}
+                />
               </div>
-              <button
+              <Button
+                variant="primary"
+                size="md"
                 onClick={addDividendo}
                 disabled={!dTicker || !dValor}
-                className="mt-3 min-h-[44px] w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 sm:min-h-0"
+                className="mt-4 w-full"
               >
                 Registrar
-              </button>
-            </div>
+              </Button>
+            </Card>
           </div>
         </div>
       ) : (
-        <div className="text-zinc-500">Sem dados.</div>
+        <div className="text-zinc-400">Sem dados.</div>
       )}
-    </main>
+    </Shell>
   );
 }
