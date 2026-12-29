@@ -6,7 +6,7 @@ POST   /users            cria usuário (admin, gestor) — respeita assignable_r
 PATCH  /users/{id}       edita role/active/senha (admin, gestor)
 DELETE /users/{id}       exclui (admin)
 
-Proteções: não remove/rebaixa/desativa o último admin ativo; gestor não age
+Proteções: não exclui quem tem carteira (desativar preserva os dados); não remove/rebaixa/desativa o último admin ativo; gestor não age
 sobre admin/gestor nem atribui papéis fora do que pode.
 """
 
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from backend.db import get_db
 from backend.deps import requer_papel
+from backend.models.carteira import DividendoRecebido, Posicao
 from backend.models.user import User
 from backend.security import hash_senha
 
@@ -127,6 +128,10 @@ def remover(user_id: int, db: Session = Depends(get_db),
         raise HTTPException(404, "Usuário não encontrado")
     if alvo.role == "admin" and alvo.active and _admins_ativos(db) <= 1:
         raise HTTPException(400, "Não é possível excluir o último admin ativo")
+    tem_carteira = any(db.query(m.id).filter(m.user_id == user_id).first()
+                       for m in (Posicao, DividendoRecebido))
+    if tem_carteira:
+        raise HTTPException(400, "Este usuário tem carteira registrada. Desative em vez de excluir.")
     db.delete(alvo)
     db.commit()
     return {"ok": True, "id": user_id}

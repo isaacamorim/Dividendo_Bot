@@ -1,6 +1,9 @@
 """
 backend/routers/carteira.py — CRUD da carteira + resumo com rentabilidade (JWT).
 
+Cada usuário só vê e altera a PRÓPRIA carteira, qualquer que seja o papel
+(o papel continua valendo para o que é compartilhado: watchlist, scan, GPT).
+
 GET    /carteira            resumo + posições com preço atual
 POST   /carteira/posicao    cria posição
 DELETE /carteira/posicao/{id}
@@ -15,15 +18,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.db import get_db
-from backend.deps import EDITORES, requer_papel, usuario_atual
+from backend.deps import usuario_db
 from backend.models.carteira import DividendoRecebido, Posicao
+from backend.models.user import User
 from backend.schemas.carteira import CarteiraResumo, DividendoCreate, PosicaoCreate
 from backend.services.carteira_service import resumo_carteira
 
-router = APIRouter(prefix="/carteira", tags=["carteira"], dependencies=[Depends(usuario_atual)])
-
-# Leitor só visualiza; editar exige operador+.
-_editor = Depends(requer_papel(*EDITORES))
+router = APIRouter(prefix="/carteira", tags=["carteira"])
 
 
 def _limpo(ticker: str) -> str:
@@ -31,13 +32,15 @@ def _limpo(ticker: str) -> str:
 
 
 @router.get("", response_model=CarteiraResumo)
-def get_carteira(db: Session = Depends(get_db)):
-    return resumo_carteira(db)
+def get_carteira(db: Session = Depends(get_db), user: User = Depends(usuario_db)):
+    return resumo_carteira(db, user.id)
 
 
-@router.post("/posicao", status_code=status.HTTP_201_CREATED, dependencies=[_editor])
-def criar_posicao(dados: PosicaoCreate, db: Session = Depends(get_db)):
+@router.post("/posicao", status_code=status.HTTP_201_CREATED)
+def criar_posicao(dados: PosicaoCreate, db: Session = Depends(get_db),
+                  user: User = Depends(usuario_db)):
     p = Posicao(
+        user_id=user.id,
         ticker=_limpo(dados.ticker), data_compra=dados.data_compra,
         preco_compra=dados.preco_compra, quantidade=dados.quantidade, nota=dados.nota,
     )
@@ -48,23 +51,27 @@ def criar_posicao(dados: PosicaoCreate, db: Session = Depends(get_db)):
             "preco_compra": float(p.preco_compra), "data_compra": p.data_compra.isoformat()}
 
 
-@router.delete("/posicao/{pos_id}", dependencies=[_editor])
-def remover_posicao(pos_id: int, db: Session = Depends(get_db)):
+@router.delete("/posicao/{pos_id}")
+def remover_posicao(pos_id: int, db: Session = Depends(get_db),
+                    user: User = Depends(usuario_db)):
     p = db.get(Posicao, pos_id)
-    if not p:
+    # Posição de outro usuário responde igual a inexistente (não revela que existe).
+    if not p or p.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Posicao nao encontrada")
     db.delete(p)
     db.commit()
     return {"status": "removida", "id": pos_id}
 
 
-@router.post("/dividendo", status_code=status.HTTP_201_CREATED, dependencies=[_editor])
-def registrar_dividendo(dados: DividendoCreate, db: Session = Depends(get_db)):
+@router.post("/dividendo", status_code=status.HTTP_201_CREATED)
+def registrar_dividendo(dados: DividendoCreate, db: Session = Depends(get_db),
+                        user: User = Depends(usuario_db)):
     tk = _limpo(dados.ticker)
-    qtd = db.query(func.coalesce(func.sum(Posicao.quantidade), 0)).filter(Posicao.ticker == tk).scalar()
+    qtd = (db.query(func.coalesce(func.sum(Posicao.quantidade), 0))
+             .filter(Posicao.user_id == user.id, Posicao.ticker == tk).scalar())
     total = round(qtd * dados.valor_por_acao, 2)
     d = DividendoRecebido(
-        ticker=tk, data_pagamento=dados.data_pagamento,
+        user_id=user.id, ticker=tk, data_pagamento=dados.data_pagamento,
         valor_por_acao=dados.valor_por_acao, quantidade=qtd, total=total,
     )
     db.add(d)
@@ -75,8 +82,9 @@ def registrar_dividendo(dados: DividendoCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/dividendos")
-def listar_dividendos(ticker: Optional[str] = Query(None), db: Session = Depends(get_db)):
-    q = db.query(DividendoRecebido)
+def listar_dividendos(ticker: Optional[str] = Query(None), db: Session = Depends(get_db),
+                      user: User = Depends(usuario_db)):
+    q = db.query(DividendoRecebido).filter(DividendoRecebido.user_id == user.id)
     if ticker:
         q = q.filter(DividendoRecebido.ticker == _limpo(ticker))
     rows = q.order_by(DividendoRecebido.data_pagamento.desc()).all()

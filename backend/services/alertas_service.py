@@ -5,7 +5,8 @@ Chamado após salvar os snapshots do scan. Dois grupos:
   1. Mudança de sinal vs. dia anterior → NOVO_BUY / SAIU_BUY
   2. Posições da carteira vs. preço atual → STOP_LOSS / TAKE_PROFIT
 
-Idempotente por dia: não duplica (ticker, tipo) no mesmo CURRENT_DATE.
+O grupo 1 é comum a todos (user_id NULL); o 2 é só do dono da carteira.
+Idempotente por dia: não duplica (usuário, ticker, tipo) no mesmo CURRENT_DATE.
 Nunca levanta — o scan não pode falhar por causa de alerta.
 """
 
@@ -19,23 +20,28 @@ from sqlalchemy import func
 from config.settings import STOP_LOSS_PCT, TAKE_PROFIT_PCT
 
 from backend.models.alerta import Alerta
+from backend.models.carteira import Posicao
 from backend.models.snapshot import Snapshot
+from backend.models.user import User
 
 logger = logging.getLogger("dividend_bot.alertas")
 
 
-def _ja_existe_hoje(db, ticker: str, tipo: str) -> bool:
+def _ja_existe_hoje(db, ticker: str, tipo: str, user_id=None) -> bool:
+    dono = Alerta.user_id.is_(None) if user_id is None else Alerta.user_id == user_id
     return db.query(Alerta.id).filter(
+        dono,
         Alerta.ticker == ticker,
         Alerta.tipo == tipo,
         func.date(Alerta.created_at) == func.current_date(),
     ).first() is not None
 
 
-def _inserir(db, ticker, tipo, mensagem, score=None, sinal=None) -> bool:
-    if _ja_existe_hoje(db, ticker, tipo):
+def _inserir(db, ticker, tipo, mensagem, score=None, sinal=None, user_id=None) -> bool:
+    if _ja_existe_hoje(db, ticker, tipo, user_id):
         return False
-    db.add(Alerta(ticker=ticker, tipo=tipo, mensagem=mensagem, score=score, sinal=sinal))
+    db.add(Alerta(ticker=ticker, tipo=tipo, mensagem=mensagem, score=score, sinal=sinal,
+                  user_id=user_id))
     return True
 
 
@@ -88,13 +94,21 @@ def _alertas_sinal(db, resultados, dia):
                      score, hoje)
 
 
-def _alertas_carteira(db):
+def _alertas_carteiras(db):
+    """Stop/take da carteira de cada usuário ativo que tem posição."""
+    donos = (db.query(Posicao.user_id).join(User, User.id == Posicao.user_id)
+               .filter(User.active.is_(True)).distinct().all())
+    for (user_id,) in donos:
+        _alertas_carteira(db, user_id)
+
+
+def _alertas_carteira(db, user_id: int):
     # Import tardio: carteira_service puxa o core (portfolio/pandas) — evita custo/ciclo.
     from backend.services.carteira_service import resumo_carteira
     try:
-        resumo = resumo_carteira(db)
+        resumo = resumo_carteira(db, user_id)
     except Exception as e:                          # noqa: BLE001
-        logger.warning("resumo_carteira p/ alertas falhou: %s", e)
+        logger.warning("resumo_carteira p/ alertas falhou (user %s): %s", user_id, e)
         return
     for p in resumo.get("posicoes", []):
         pm = p.get("pm")
@@ -105,11 +119,11 @@ def _alertas_carteira(db):
         if var <= STOP_LOSS_PCT:
             _inserir(db, p["ticker"], "STOP_LOSS",
                      f"{p['ticker']} atingiu STOP LOSS ({var * 100:+.1f}%) — "
-                     f"PM R${pm:.2f}, atual R${atual:.2f}")
+                     f"PM R${pm:.2f}, atual R${atual:.2f}", user_id=user_id)
         elif var >= TAKE_PROFIT_PCT:
             _inserir(db, p["ticker"], "TAKE_PROFIT",
                      f"{p['ticker']} atingiu TAKE PROFIT ({var * 100:+.1f}%) — "
-                     f"PM R${pm:.2f}, atual R${atual:.2f}")
+                     f"PM R${pm:.2f}, atual R${atual:.2f}", user_id=user_id)
 
 
 def gerar_alertas(db, resultados: list, dia: date | None = None) -> None:
@@ -117,7 +131,7 @@ def gerar_alertas(db, resultados: list, dia: date | None = None) -> None:
     dia = dia or date.today()
     try:
         _alertas_sinal(db, resultados, dia)
-        _alertas_carteira(db)
+        _alertas_carteiras(db)
         db.commit()
     except Exception as e:                          # noqa: BLE001
         logger.warning("gerar_alertas falhou: %s", e)
