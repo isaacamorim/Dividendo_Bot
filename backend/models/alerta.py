@@ -20,3 +20,5 @@ class Alerta(Base):
     sinal      = Column(String(10))
     lido       = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Só stop/take: NULL enquanto a ação segue além do limite.
+    encerrado_em = Column(DateTime(timezone=True))

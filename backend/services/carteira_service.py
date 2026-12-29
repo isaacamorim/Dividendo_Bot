@@ -65,4 +65,6 @@ def resumo_carteira(db, user_id: int) -> dict:
     ]
     r.setdefault("lucro_capital", round(r["total_atual"] - r["total_investido"], 2))
     r["alertas"] = c.alertas_risco()
+    # Sem cotação, preco_atual vira o PM (var 0%): quem gera alerta precisa saber.
+    r["sem_cotacao"] = [t for t, preco in precos.items() if not preco]
     return r

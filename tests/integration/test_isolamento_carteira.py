@@ -117,3 +117,33 @@ async def test_sem_login_401(sessao):
             assert (await c.get(rota)).status_code == 401
         assert (await c.post("/carteira/posicao", json=POS)).status_code == 401
         assert (await c.post("/alertas/marcar-todos-lidos")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_stop_e_take_avisam_so_ao_cruzar(sessao, monkeypatch):
+    async with _como("ana") as ana:
+        pos = (await ana.post("/carteira/posicao", json=POS)).json()["id"]    # PM 30
+
+        async def scan(preco):
+            monkeypatch.setattr(carteira_service, "get_preco_atual", lambda t: preco)
+            alertas_service.gerar_alertas(sessao, [])
+            tipos = [a["tipo"] for a in (await ana.get("/alertas")).json()["alertas"]]
+            return tipos.count("STOP_LOSS"), tipos.count("TAKE_PROFIT")
+
+        assert await scan(30.0) == (0, 0)
+        assert await scan(27.0) == (1, 0)      # -10%: cruzou o stop
+        assert await scan(26.0) == (1, 0)      # segue abaixo: silêncio
+        assert await scan(27.75) == (1, 0)     # -7,5%: ainda dentro da folga
+        assert await scan(27.0) == (1, 0)      # vaivém no limite não repete
+        assert await scan(None) == (1, 0)      # sem cotação não conta como recuperação
+        assert await scan(27.0) == (1, 0)
+        assert await scan(29.0) == (1, 0)      # recuperou
+        assert await scan(27.0) == (2, 0)      # caiu de novo: avisa
+        assert await scan(37.5) == (2, 1)      # +25%: take
+        assert await scan(38.0) == (2, 1)
+
+        # saiu da carteira e voltou: avisa de novo
+        await ana.delete(f"/carteira/posicao/{pos}")
+        assert await scan(38.0) == (2, 1)
+        await ana.post("/carteira/posicao", json=POS)
+        assert await scan(38.0) == (2, 2)
