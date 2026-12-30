@@ -23,7 +23,7 @@ import { CATEGORIAS, COR, EIXO, GRADE, TOOLTIP } from "@/components/ui/grafico";
 import { Avisos, ErroBloco, Esqueleto, Vazio } from "./Estados";
 import { brl, compacto, corVar, diaMes, diaMesAno, mesAno, num, pctSinal } from "./formato";
 
-const PERIODOS = [
+export const PERIODOS = [
   ["1m", "1M"],
   ["6m", "6M"],
   ["1a", "1A"],

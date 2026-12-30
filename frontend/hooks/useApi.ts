@@ -14,13 +14,14 @@ type Estado<T> = {
 
 /** GET com estado próprio, para cada bloco da tela carregar e falhar sozinho.
  *  Ao trocar o caminho, `dados` guarda a resposta anterior até a nova chegar.
- *  Sessão vencida (401) leva ao login. */
-export function useApi<T>(caminho: string) {
+ *  Sessão vencida (401) leva ao login. Caminho null não busca nada. */
+export function useApi<T>(caminho: string | null) {
   const router = useRouter();
   const [estado, setEstado] = useState<Estado<T>>({ de: null, dados: null, erro: null });
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
+    if (caminho == null) return;
     const ctrl = new AbortController();
     (async () => {
       try {
@@ -55,7 +56,7 @@ export function useApi<T>(caminho: string) {
   return {
     dados: estado.dados,
     erro: estado.de === caminho ? estado.erro : null,
-    carregando: estado.de !== caminho,
+    carregando: caminho != null && estado.de !== caminho,
     tentarDeNovo,
   };
 }
