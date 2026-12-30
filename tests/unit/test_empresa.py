@@ -106,7 +106,8 @@ def test_max_de_empresa_nova_fica_semanal():
 
 
 def test_serie_curta_ou_vazia():
-    assert emp.montar_pontos([], "1a") == {"intervalo": "dia", "variacao_pct": None, "pontos": []}
+    assert emp.montar_pontos([], "1a") == {"intervalo": "dia", "variacao_pct": None,
+                                             "faixa": None, "pontos": []}
     um = emp.montar_pontos(_serie(1, volume=None), "1a")
     assert um["pontos"] == [{"data": "2026-12-29", "fechamento": 10.0, "volume": None,
                              "ma50": None, "ma200": None}] and um["variacao_pct"] == 0.0
@@ -167,3 +168,12 @@ def test_extras_banco_fii_e_ausentes():
     assert set(emp.indicadores_extras(None, None, None, None, False).values()) == {None}
     assert set(emp.indicadores_extras({k: NAN for k in COMP}, 10.0, 10.0, None, False)
                .values()) == {None}
+
+
+@pytest.mark.parametrize("periodo", ["5a", "max"])
+def test_faixa_conta_o_pico_que_os_pontos_agrupados_pulam(periodo):
+    serie = _serie(4500, preco=lambda i: {4400: 99.0, 4300: 1.0}.get(i, 10.0))
+    g = emp.montar_pontos(serie, periodo)
+    assert max(p["fechamento"] for p in g["pontos"]) == 10.0      # o pico de um dia não é ponto
+    assert g["faixa"] == {"min": 1.0, "max": 99.0}
+    assert emp.montar_pontos(serie, "1m")["faixa"] == {"min": 10.0, "max": 10.0}

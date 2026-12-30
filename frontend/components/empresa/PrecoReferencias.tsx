@@ -248,13 +248,9 @@ export default function PrecoReferencias({ empresa: e }: { empresa: Empresa }) {
   const faixa52 = min != null && max != null && max > min ? [min, max] : null;
   let faixa = faixa52;
   if (periodo !== "1a") {
-    const fechamentos = historico.carregando
-      ? []
-      : (historico.dados?.pontos ?? []).flatMap((p) => (p.fechamento == null ? [] : p.fechamento));
+    const doPeriodo = historico.carregando ? null : historico.dados?.faixa;
     // O preço de agora pode ter passado do último fechamento.
-    faixa = fechamentos.length
-      ? [Math.min(preco, ...fechamentos), Math.max(preco, ...fechamentos)]
-      : null;
+    faixa = doPeriodo ? [Math.min(preco, doPeriodo.min), Math.max(preco, doPeriodo.max)] : null;
   }
 
   const estimado = e.valuation?.preco_justo ?? null;

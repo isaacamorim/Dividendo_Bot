@@ -113,6 +113,8 @@ export interface PrecosResponse {
   /** O que cada ponto representa; os períodos longos vêm agrupados. */
   intervalo?: "dia" | "semana" | "mes";
   variacao_pct: Num;
+  /** Mínima e máxima do período, contando todos os dias (os pontos vêm agrupados). */
+  faixa?: { min: number; max: number } | null;
   pontos: PontoPreco[];
   ibov: { data: string; variacao_pct: Num }[] | null;
   avisos?: string[] | null;

@@ -144,7 +144,7 @@ def montar_pontos(serie: list, periodo: str) -> dict:
     a soma dele)."""
     validos = [x for x in serie if x[1]]
     if not validos:
-        return {"intervalo": "dia", "variacao_pct": None, "pontos": []}
+        return {"intervalo": "dia", "variacao_pct": None, "faixa": None, "pontos": []}
     datas = [x[0] for x in validos]
     fechamentos = [x[1] for x in validos]
     curta, longa = medias(fechamentos, MA_CURTA), medias(fechamentos, MA_LONGA)
@@ -167,6 +167,8 @@ def montar_pontos(serie: list, periodo: str) -> dict:
                            "ma50": _num(curta[i], 4), "ma200": _num(longa[i], 4)})
             volume = None
     return {"intervalo": intervalo, "variacao_pct": _pct(fechamentos[fim], fechamentos[ini]),
+            "faixa": {"min": round(min(fechamentos[ini:]), 2),     # todos os dias, não só os pontos
+                      "max": round(max(fechamentos[ini:]), 2)},
             "pontos": pontos}
 
 
