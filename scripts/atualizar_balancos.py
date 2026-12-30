@@ -1,11 +1,12 @@
 """
 scripts/atualizar_balancos.py — Regera data/b3_balancos.json (balanços da página da empresa).
 
-Uso (na raiz do projeto):  python scripts/atualizar_balancos.py [pasta]
+No servidor roda sozinho, uma vez por semana (backend/scheduler.py), e grava em .cache/.
+À mão (na raiz do projeto):  python scripts/atualizar_balancos.py [pasta]
 
 Fonte: dados abertos da CVM (dados.cvm.gov.br), sem token. São ~350 MB; com `pasta`, os
 arquivos já baixados nela são reaproveitados (apague os do ano corrente para atualizar).
-Rode depois de cada safra de balanços: meados de março, maio, agosto e novembro. Só stdlib.
+Se o resultado parecer errado perto do que está em uso, nada é gravado. Só stdlib.
 
   DFP balanço anual · ITR trimestral · FRE acionistas · FCA segmento de listagem
 
@@ -15,12 +16,14 @@ Nomes de acionistas pessoas físicas NÃO são gravados (repositório público):
 
 from __future__ import annotations
 
+import argparse
+import glob
 import io
 import json
 import math
 import os
 import re
-import sys
+import shutil
 import tempfile
 import unicodedata
 import urllib.request
@@ -33,6 +36,7 @@ from atualizar_lista_b3 import EMPRESAS, _paginas
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESTINO = os.path.join(RAIZ, "data", "b3_balancos.json")
+CACHE = os.path.join(RAIZ, ".cache")
 URL = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/{}/DADOS/{}_cia_aberta_{}.zip"
 ANOS = 11                                # balanços anuais (a coluna comparativa dá mais um)
 ANOS_TRI = 6
@@ -93,6 +97,11 @@ def _campo(tab: str, conta: str, ds: str) -> str | None:
     elif tab == "DVA" and conta == "7.04.01" and "deprecia" in ds:
         return "depreciacao"
     return None
+
+
+def _abrir(caminho: str | None) -> zipfile.ZipFile:
+    """O zip, ou um vazio quando o ano ainda não tem arquivo."""
+    return zipfile.ZipFile(caminho) if caminho else zipfile.ZipFile(io.BytesIO(), "w")
 
 
 def _linhas(z: zipfile.ZipFile, nome: str, cnpjs: set, coluna: int = 0):
@@ -226,10 +235,20 @@ def _acoes_por_unit(composicao: str) -> int | None:
     return sum(map(int, partes)) or None
 
 
+def juntar_cadastros(cadastros: list) -> dict:
+    """Do mais antigo ao mais novo: no começo do ano quase ninguém entregou o cadastro novo,
+    e o do ano anterior continua valendo."""
+    junto = defaultdict(dict)
+    for cad in cadastros:
+        for cnpj, dados in cad.items():
+            junto[cnpj].update({k: v for k, v in dados.items() if v not in (None, [])})
+    return junto
+
+
 def ler_cadastro(fca: str, fre: str, cnpjs: set) -> dict:
     cad = defaultdict(dict)
-    with zipfile.ZipFile(fca) as z:
-        ano = os.path.basename(fca)[4:8]
+    with _abrir(fca) as z:
+        ano = os.path.basename(fca or "")[4:8]
         for r in _linhas(z, f"fca_cia_aberta_valor_mobiliario_{ano}.csv", cnpjs):
             c = cad[r["CNPJ_Companhia"]]
             if r["Valor_Mobiliario"].startswith(("Aç", "Unit")) and r["Mercado"] == "Bolsa":
@@ -239,8 +258,8 @@ def ler_cadastro(fca: str, fre: str, cnpjs: set) -> dict:
                 c["na_bolsa_desde"] = min(datas, default=None)
             if r["Valor_Mobiliario"] == "Units":
                 c["unit"] = _acoes_por_unit(r["Composicao_BDR_Unit"]) or c.get("unit")
-    with zipfile.ZipFile(fre) as z:
-        ano = os.path.basename(fre)[4:8]
+    with _abrir(fre) as z:
+        ano = os.path.basename(fre or "")[4:8]
 
         def ultimos(tabela):
             por = defaultdict(list)
@@ -278,17 +297,19 @@ def ler_cadastro(fca: str, fre: str, cnpjs: set) -> dict:
     return cad
 
 
-def mapear(raizes: set, b3: list, fca: str) -> dict:
+def mapear(raizes: set, b3: list, fcas: list) -> dict:
     """{4 letras do código: CNPJ na CVM}. A B3 às vezes traz o CNPJ de uma filial, então
-    vale a raiz (8 dígitos); quem falta lá sai do código declarado à CVM."""
+    vale a raiz (8 dígitos); quem falta lá sai do código declarado à CVM.
+    `fcas` do ano mais novo ao mais antigo."""
     matriz, declarado = {}, {}
-    ano = os.path.basename(fca)[4:8]
-    with zipfile.ZipFile(fca) as z:
-        with io.TextIOWrapper(z.open(f"fca_cia_aberta_valor_mobiliario_{ano}.csv"), "latin-1") as f:
+    for fca in fcas:
+        ano = os.path.basename(fca)[4:8]
+        with zipfile.ZipFile(fca) as z, io.TextIOWrapper(
+                z.open(f"fca_cia_aberta_valor_mobiliario_{ano}.csv"), "latin-1") as f:
             i = f.readline().rstrip("\r\n").split(";").index("Codigo_Negociacao")
             for li in f:
                 p = li.split(";")
-                matriz[re.sub(r"\D", "", p[0])[:8]] = p[0]
+                matriz.setdefault(re.sub(r"\D", "", p[0])[:8], p[0])
                 for tk in re.findall(r"\b([A-Z0-9]{4})\d{1,2}\b", p[i].upper()):
                     declarado.setdefault(tk, p[0])
     saida = {e["issuingCompany"]: matriz.get(e["cnpj"].zfill(14)[:8]) for e in b3 if e.get("cnpj")}
@@ -299,19 +320,97 @@ def _garantir(pasta: str, doc: str, ano: int) -> str | None:
     nome = os.path.join(pasta, f"{doc.lower()}_{ano}.zip")
     if not os.path.exists(nome):
         try:
-            with urllib.request.urlopen(URL.format(doc, doc.lower(), ano), timeout=170) as r:
-                corpo = r.read()
+            with urllib.request.urlopen(URL.format(doc, doc.lower(), ano), timeout=170) as r, \
+                    open(nome + ".parte", "wb") as f:
+                shutil.copyfileobj(r, f)
         except urllib.error.HTTPError as e:
             if e.code == 404:                       # o ano ainda não tem arquivo
                 return None
             raise
-        with open(nome, "wb") as f:
-            f.write(corpo)
+        os.replace(nome + ".parte", nome)          # interrompido não vira arquivo pela metade
     return nome
 
 
+def conferir(novo: dict, antigo: dict) -> str | None:
+    """Motivo para NÃO trocar `antigo` por `novo` (os "empresas" de cada arquivo), ou None.
+    Protege de mudança de formato e de arquivo incompleto na CVM."""
+    if len(novo) < max(250, 0.95 * len(antigo)):
+        return f"só {len(novo)} empresas (antes, {len(antigo)})"
+    comuns = [(novo[r], antigo[r]) for r in antigo if r in novo]
+    if not comuns:
+        return None
+
+    def recuou(n, a):
+        return a["atual"] and (not n["atual"] or n["atual"][0] < a["atual"][0])
+
+    voltaram = sum(1 for n, a in comuns if recuou(n, a))
+    if voltaram > 0.02 * len(comuns):
+        return f"{voltaram} empresas voltaram para um balanço mais antigo"
+    sem_donos = sum(1 for n, a in comuns if a.get("acionistas") and not n.get("acionistas"))
+    if sem_donos > 0.05 * len(comuns):
+        return f"{sem_donos} empresas perderam os acionistas"
+    for grupo, campos in (("anos", CAMPOS_ANO), ("tri", CAMPOS_TRI)):
+        pares = [(n[grupo][f], a[grupo][f]) for n, a in comuns for f in a[grupo] if f in n[grupo]]
+        for i, campo in enumerate(campos):
+            antes = [(x[i], y[i]) for x, y in pares if y[i] is not None]
+            sumiu = sum(1 for x, _ in antes if x is None)
+            mudou = sum(1 for x, y in antes if x is not None and abs(x - y) > 0.01 * abs(y))
+            if sumiu > 0.05 * len(antes):
+                return f"{campo} ({grupo}) sumiu em {sumiu} de {len(antes)} balanços"
+            if mudou > 0.10 * len(antes):
+                return f"{campo} ({grupo}) mudou em {mudou} de {len(antes)} balanços já publicados"
+    return None
+
+
+def _em_uso(destino: str) -> dict:
+    """O arquivo mais novo entre o destino e o do projeto."""
+    achados = []
+    for caminho in {destino, DESTINO}:
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                achados.append(json.load(f))
+        except (OSError, ValueError):
+            pass
+    return max(achados, key=lambda d: d["gerado_em"], default={"empresas": {}})
+
+
+def gravar(empresas: dict, destino: str) -> None:
+    linhas = ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
+                        for k, v in empresas.items())
+    with open(destino + ".novo", "w", encoding="utf-8", newline="\n") as f:
+        f.write('{"gerado_em": "%s", "campos_ano": %s, "campos_tri": %s, "empresas": {\n%s\n}}\n' % (
+            date.today().isoformat(), json.dumps(CAMPOS_ANO), json.dumps(CAMPOS_TRI), linhas))
+    os.replace(destino + ".novo", destino)               # a API nunca lê pela metade
+
+
 def main():
-    pasta = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="cvm_")
+    ap = argparse.ArgumentParser(description="Regera os balanços da página da empresa.")
+    ap.add_argument("pasta", nargs="?", help="onde guardar e reaproveitar os arquivos da CVM")
+    ap.add_argument("--destino", default=DESTINO)
+    ap.add_argument("--processos", type=int, default=min(4, os.cpu_count() or 1))
+    args = ap.parse_args()
+    if hasattr(os, "nice"):
+        os.nice(10)                                      # no servidor, o site vem primeiro
+    if args.pasta:
+        empresas, faltam = gerar(args.pasta, args.processos)
+    else:
+        os.makedirs(CACHE, exist_ok=True)
+        for sobra in glob.glob(os.path.join(glob.escape(CACHE), "cvm_*")):     # rodada interrompida
+            shutil.rmtree(sobra, ignore_errors=True)
+        with tempfile.TemporaryDirectory(prefix="cvm_", dir=CACHE) as pasta:
+            empresas, faltam = gerar(pasta, args.processos)
+    antigo = _em_uso(args.destino)
+    # Se os campos mudaram (código novo), não há como comparar com o arquivo anterior.
+    comparavel = (antigo.get("campos_ano"), antigo.get("campos_tri")) == (CAMPOS_ANO, CAMPOS_TRI)
+    problema = conferir(empresas, antigo["empresas"] if comparavel else {})
+    if problema:
+        raise SystemExit(f"Arquivo atual mantido: {problema}.")
+    gravar(empresas, args.destino)
+    print(f"{len(empresas)} empresas gravadas; sem balanço: {faltam}")
+
+
+def gerar(pasta: str, processos: int) -> tuple:
+    """(empresas, códigos sem balanço)."""
     hoje = date.today().year
     pedidos = ([("DFP", a) for a in range(hoje - ANOS, hoje + 1)]
                + [("ITR", a) for a in range(hoje - ANOS_TRI, hoje + 1)]
@@ -323,27 +422,28 @@ def main():
     with open(os.path.join(RAIZ, "data", "b3_ativos.json"), encoding="utf-8") as f:
         raizes = {a["ticker"][:4] for a in json.load(f) if a["tipo"] != "FII"}
 
-    fca = arquivos[("FCA", hoje)] or arquivos[("FCA", hoje - 1)]
-    fre = arquivos[("FRE", hoje)] or arquivos[("FRE", hoje - 1)]
-    cnpj_de = mapear(raizes, b3, fca)
+    cadastros = [(arquivos[("FCA", a)], arquivos[("FRE", a)]) for a in (hoje - 1, hoje)]
+    cnpj_de = mapear(raizes, b3, [fca for fca, _ in reversed(cadastros) if fca])
     cnpjs = set(cnpj_de.values())
 
     itrs = sorted(a for (d, a), arq in arquivos.items() if d == "ITR" and arq)
     tarefas = [(arq, cnpjs, ("DRE", "BPA", "BPP", "DFC", "DVA"))
                for (d, _), arq in arquivos.items() if d == "DFP" and arq]
     tarefas += [(arquivos[("ITR", a)], cnpjs,
-                 ("DRE", "DVA") + (("BPA", "BPP") if a == itrs[-1] else ())) for a in itrs]
+                 ("DRE", "DVA") + (("BPA", "BPP") if a in itrs[-2:] else ())) for a in itrs]
     tudo = defaultdict(lambda: defaultdict(dict))        # {(cnpj, base): {(ini, fim): campos}}
-    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-        for (_, _, _), parte in zip(tarefas, pool.map(ler_demonstracoes, tarefas)):
-            for (cnpj, base, ini, fim), v in parte.items():
-                # Arquivos em ordem de ano; o mais novo só completa: o balanço original de
-                # cada ano vale mais que a coluna comparativa do seguinte.
-                destino = tudo[(cnpj, base)][(ini, fim)]
-                for c, x in v.items():
-                    destino.setdefault(c, x)
+    pool = ProcessPoolExecutor(processos) if processos > 1 else None      # 1: tudo aqui mesmo
+    for parte in (pool.map if pool else map)(ler_demonstracoes, tarefas):
+        for (cnpj, base, ini, fim), v in parte.items():
+            # Arquivos em ordem de ano; o mais novo só completa: o balanço original de
+            # cada ano vale mais que a coluna comparativa do seguinte.
+            destino = tudo[(cnpj, base)][(ini, fim)]
+            for c, x in v.items():
+                destino.setdefault(c, x)
+    if pool:
+        pool.shutdown()
 
-    cad = ler_cadastro(fca, fre, cnpjs)
+    cad = juntar_cadastros([ler_cadastro(fca, fre, cnpjs) for fca, fre in cadastros])
     capital = {c: v.pop("capital") for c, v in cad.items() if v.get("capital")}
     saida = {}
     for raiz, cnpj in sorted(cnpj_de.items()):
@@ -360,14 +460,7 @@ def main():
             "anos": {f: _lista(v, CAMPOS_ANO) for f, v in sorted(anos.items())[-ANOS - 1:]},
             "tri": {f: _lista(v, CAMPOS_TRI) for f, v in sorted(tri.items())[-24:]},
             "atual": [atual[0], _lista(atual[1], CAMPOS_ANO)] if atual else None}
-    if len(saida) < 250:                                 # CVM mudou o formato: não estraga
-        raise SystemExit(f"Só {len(saida)} empresas encontradas; arquivo atual mantido.")
-    linhas = ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
-                        for k, v in saida.items())
-    with open(DESTINO, "w", encoding="utf-8", newline="\n") as f:
-        f.write('{"gerado_em": "%s", "campos_ano": %s, "campos_tri": %s, "empresas": {\n%s\n}}\n' % (
-            date.today().isoformat(), json.dumps(CAMPOS_ANO), json.dumps(CAMPOS_TRI), linhas))
-    print(f"{len(saida)} empresas gravadas; sem balanço: {sorted(raizes - set(saida))}")
+    return saida, sorted(raizes - set(saida))
 
 
 if __name__ == "__main__":

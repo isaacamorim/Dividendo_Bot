@@ -2,7 +2,8 @@
 backend/services/balancos_service.py — Balanços, histórico de indicadores, checklist,
 acionistas e comunicados de uma empresa. Só leitura.
 
-Balanços: data/b3_balancos.json, gerado da CVM por scripts/atualizar_balancos.py. O Yahoo
+Balanços: gerados da CVM por scripts/atualizar_balancos.py. Vale o mais novo entre o do
+projeto (data/) e o que o servidor atualiza toda semana (.cache/). O Yahoo
 não serve para isso: traz 4 anos e, para algumas empresas, em dólar sem avisar.
 Do Yahoo vêm só a cotação de cada fim de ano, os proventos e os desdobramentos.
 
@@ -19,6 +20,8 @@ import io
 import json
 import logging
 import os
+import subprocess
+import sys
 import zipfile
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -30,7 +33,11 @@ from backend.services import empresa_service as emp
 
 logger = logging.getLogger("dividend_bot.balancos")
 
-_ARQUIVO = os.path.join(os.path.dirname(b3_catalogo.__file__), "b3_balancos.json")
+_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(b3_catalogo.__file__)))
+_ARQUIVO = os.path.join(_RAIZ, "data", "b3_balancos.json")
+_ATUALIZADO = os.path.join(_RAIZ, ".cache", "b3_balancos.json")
+_VALIDADE_DIAS, _AVISO_DIAS = 7, 14
+_VAZIA = {"gerado_em": None, "campos_ano": [], "campos_tri": [], "empresas": {}}
 _TTL_COTACAO_S = 6 * 60 * 60
 # Ação ordinária e preferencial valem frações diferentes do lucro: por ação daria errado.
 _SEM_POR_ACAO = {"IGTI"}
@@ -40,13 +47,53 @@ _CATEGORIAS = ("Fato Relevante", "Comunicado ao Mercado", "Aviso aos Acionistas"
                "Dados Econômico-Financeiros", "Assembleia")
 
 
-@lru_cache(maxsize=1)
-def _base() -> dict:
+def _ler(caminho: str) -> dict:
     try:
-        with open(_ARQUIVO, encoding="utf-8") as f:
+        with open(caminho, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
-        return {"gerado_em": None, "campos_ano": [], "campos_tri": [], "empresas": {}}
+        return _VAZIA
+
+
+@lru_cache(maxsize=1)
+def _mais_novo(marcas: tuple) -> dict:
+    """`marcas` = (caminho, data de modificação): arquivo trocado, nova leitura."""
+    return max((_ler(c) for c, _ in marcas), key=lambda d: d["gerado_em"] or "")
+
+
+def _base() -> dict:
+    return _mais_novo(tuple((c, os.path.getmtime(c) if os.path.exists(c) else None)
+                            for c in (_ATUALIZADO, _ARQUIVO)))
+
+
+def atualizar_se_preciso(hoje: date | None = None) -> bool:
+    """Chamado todo dia: baixa os balanços da CVM quando os atuais têm uma semana. Falhou,
+    tenta no dia seguinte e continua com os atuais; o email só sai se passar de 14 dias."""
+    gerado = _base()["gerado_em"]
+    idade = ((hoje or date.today()) - date.fromisoformat(gerado)).days if gerado else 999
+    if idade < _VALIDADE_DIAS:
+        return False
+    # Processo à parte: são ~350 MB de arquivos, e a memória volta toda ao servidor no fim.
+    comando = [sys.executable, os.path.join(_RAIZ, "scripts", "atualizar_balancos.py"),
+               "--destino", _ATUALIZADO, "--processos", "1"]
+    try:
+        r = subprocess.run(comando, cwd=_RAIZ, capture_output=True, timeout=60 * 60,
+                           encoding="utf-8", errors="replace",
+                           env={**os.environ, "PYTHONUTF8": "1"})
+        if r.returncode == 0:
+            logger.info("balancos atualizados: %s", r.stdout.strip()[:300])
+            return True
+        erro = r.stderr.strip()[-500:]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        erro = str(e)
+    logger.warning("balancos nao atualizados: %s", erro)
+    if idade >= _AVISO_DIAS:
+        from backend.services.email_service import avisar_uma_vez_por_dia
+        avisar_uma_vez_por_dia(
+            "balancos", "[Dividend Bot] Balanços desatualizados",
+            f"Os balanços das empresas estão sem atualizar há {idade} dias. O site continua "
+            f"funcionando com os últimos.\n\nMotivo: {erro}")
+    return False
 
 
 # ── Cálculo puro ─────────────────────────────────────────────────────────────
