@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -69,15 +69,91 @@ const GRUPOS: { nome: string; itens: Def[] }[] = [
   },
 ];
 
+// Em miniatura, os seis primeiros que tiverem dado: banco, por exemplo, não tem dívida/EBITDA.
+const MINIATURAS: ChaveIndicador[] = [
+  "pl",
+  "pvp",
+  "dy",
+  "roe",
+  "margem_liquida",
+  "divida_liquida_ebitda",
+  "payout",
+  "roa",
+  "lpa",
+];
+
+type Coluna = { rotulo: string; ind: BalancosResponse["anos"][number]["indicadores"] };
+
+/** Corta os anos do começo em que o indicador ainda não existe. */
+const serie = (colunas: Coluna[], k: ChaveIndicador) =>
+  colunas
+    .slice(Math.max(0, colunas.findIndex((c) => c.ind[k] != null)))
+    .map((c) => ({ rotulo: c.rotulo, valor: c.ind[k] ?? null }));
+
+function Miniatura({
+  nome,
+  dados,
+  formato,
+  ativa,
+  onClick,
+}: {
+  nome: string;
+  dados: ReturnType<typeof serie>;
+  formato: (v: V) => string;
+  ativa: boolean;
+  onClick: () => void;
+}) {
+  const fim = dados[dados.length - 1];
+  return (
+    <button
+      type="button"
+      aria-pressed={ativa}
+      onClick={onClick}
+      className={`min-w-0 rounded-md border p-3 text-left transition-colors ${
+        ativa
+          ? "border-brand-500 bg-brand-500/10"
+          : "border-line bg-surface hover:border-zinc-600"
+      }`}
+    >
+      <span className="block text-xs text-zinc-300">{nome}</span>
+      <span className="mt-1 block text-lg font-semibold tabular-nums tracking-tight text-zinc-50">
+        {formato(fim.valor)}
+      </span>
+      <span aria-hidden className="pointer-events-none mt-2 block">
+        <ResponsiveContainer width="100%" height={40}>
+          <LineChart
+            data={dados}
+            accessibilityLayer={false}
+            margin={{ top: 4, right: 4, left: 4, bottom: 4 }}
+          >
+            <YAxis hide domain={["dataMin", "dataMax"]} />
+            <Line
+              dataKey="valor"
+              stroke={ativa ? COR.principal : COR.referencia}
+              strokeWidth={1.75}
+              dot={false}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+        <span className="mt-1 flex justify-between text-[11px] tabular-nums text-zinc-400">
+          <span>{dados[0].rotulo}</span>
+          <span>{fim.rotulo}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 const celCls = "whitespace-nowrap px-3 py-2 text-right";
 const fixaCls = "sticky left-0 bg-surface-2 px-3 py-2 text-left";
 
 export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
-  const [escolhido, setEscolhido] = useState<ChaveIndicador>("pl");
+  const [escolhido, setEscolhido] = useState<ChaveIndicador>("roe");
   const [tabela, setTabela] = useState(false);
 
   // Do mais antigo ao mais novo; "Atual" são os últimos 12 meses no preço de hoje.
-  const colunas = [
+  const colunas: Coluna[] = [
     ...d.anos.map((a) => ({ rotulo: String(a.ano), ind: a.indicadores })),
     ...(d.atual ? [{ rotulo: "Atual", ind: d.atual.indicadores }] : []),
   ];
@@ -89,16 +165,28 @@ export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
   if (!todos.length) return null;
 
   const [chave, nome, formato] = todos.find(([k]) => k === escolhido) ?? todos[0];
-  const comDado = colunas.findIndex((c) => c.ind[chave] != null);
-  const dados = colunas
-    .slice(comDado)
-    .map((c) => ({ rotulo: c.rotulo, valor: c.ind[chave] ?? null }));
+  const dados = serie(colunas, chave);
+  const minis = MINIATURAS.flatMap((k) => todos.filter((t) => t[0] === k))
+    .filter(([k]) => colunas.filter((c) => c.ind[k] != null).length > 1)
+    .slice(0, 6);
 
   return (
     <Card titulo="Histórico de indicadores">
-      <div className="max-w-xs">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {minis.map(([k, texto, fmt]) => (
+          <Miniatura
+            key={k}
+            nome={texto}
+            dados={serie(colunas, k)}
+            formato={fmt}
+            ativa={k === chave}
+            onClick={() => setEscolhido(k)}
+          />
+        ))}
+      </div>
+      <div className="mt-5 max-w-xs">
         <label htmlFor="indicador-historico" className={rotuloCls}>
-          Indicador
+          Ver em detalhe
         </label>
         <Select
           id="indicador-historico"
@@ -120,7 +208,10 @@ export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
 
       <div className="mt-5">
         <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={dados} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <LineChart
+            data={dados}
+            aria-label={`${nome} por ano`}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
             <CartesianGrid {...GRADE} />
             <XAxis dataKey="rotulo" {...EIXO} minTickGap={10} />
             <YAxis
@@ -144,8 +235,7 @@ export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
         </ResponsiveContainer>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-        Calculado com os balanços entregues à CVM. Pode diferir dos indicadores do início da página,
-        que vêm de outra fonte. Falta de ponto quer dizer que não há dado naquele ano.
+        Calculado com os balanços entregues à CVM. Falta de ponto quer dizer que não há dado naquele ano.
       </p>
 
       <Button
@@ -157,12 +247,17 @@ export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
         {tabela ? "Esconder tabela" : "Ver tabela completa"}
       </Button>
       {tabela && (
+        <p className="mt-4 text-xs text-zinc-400">
+          Role a tabela para o lado para ver os anos mais antigos.
+        </p>
+      )}
+      {tabela && (
         <div
           id="tabela-indicadores"
           role="region"
           aria-label="Tabela de indicadores por ano"
           tabIndex={0}
-          className="mt-4 overflow-x-auto rounded-md border border-line"
+          className="mt-2 overflow-x-auto rounded-md border border-line"
         >
           <table className="w-full text-[13px]">
             <thead>
@@ -178,20 +273,33 @@ export default function HistoricoIndicadores({ d }: { d: BalancosResponse }) {
               </tr>
             </thead>
             <tbody>
-              {todos.map(([k, texto, fmt]) => (
-                <tr key={k} className="border-t border-line">
-                  <th
-                    scope="row"
-                    className={`max-w-[130px] font-medium text-zinc-200 sm:max-w-none ${fixaCls}`}
-                  >
-                    {texto}
-                  </th>
-                  {[...colunas].reverse().map((c) => (
-                    <td key={c.rotulo} className={`text-zinc-300 ${celCls}`}>
-                      {fmt(c.ind[k])}
-                    </td>
+              {grupos.map((g) => (
+                <Fragment key={g.nome}>
+                  <tr className="border-t border-line bg-surface">
+                    <th
+                      scope="colgroup"
+                      colSpan={colunas.length + 1}
+                      className="px-3 py-2 text-left text-xs font-semibold text-zinc-300"
+                    >
+                      <span className="sticky left-3">{g.nome}</span>
+                    </th>
+                  </tr>
+                  {g.itens.map(([k, texto, fmt]) => (
+                    <tr key={k} className="border-t border-line">
+                      <th
+                        scope="row"
+                        className={`max-w-[130px] font-medium text-zinc-200 sm:max-w-none ${fixaCls}`}
+                      >
+                        {texto}
+                      </th>
+                      {[...colunas].reverse().map((c) => (
+                        <td key={c.rotulo} className={`text-zinc-300 ${celCls}`}>
+                          {fmt(c.ind[k])}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

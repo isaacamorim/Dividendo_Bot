@@ -6,10 +6,13 @@ import { useApi } from "@/hooks/useApi";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
-import { Avisos, ErroBloco, Esqueleto, Vazio } from "./Estados";
+import { Avisos, ErroBloco, Esqueleto } from "./Estados";
 import { diaMesAno } from "./formato";
 
 const PRIMEIROS = 5;
+
+// A CVM manda alguns títulos com "&" escrito como código, às vezes sem o ponto e vírgula.
+const limpar = (t: string) => t.replace(/&amp;?/g, "&");
 
 export default function ComunicadosCard({ ticker }: { ticker: string }) {
   const { dados, erro, carregando, tentarDeNovo } = useApi<ComunicadosResponse>(
@@ -27,9 +30,9 @@ export default function ComunicadosCard({ ticker }: { ticker: string }) {
           onTentar={tentarDeNovo}
         />
       ) : !lista.length ? (
-        <Vazio>
+        <p className="text-sm text-zinc-400">
           {dados?.avisos?.length ? dados.avisos.join(" ") : "Não há comunicados recentes."}
-        </Vazio>
+        </p>
       ) : (
         <div className="space-y-3">
           <ul id="lista-comunicados">
@@ -41,7 +44,7 @@ export default function ComunicadosCard({ ticker }: { ticker: string }) {
                     {c.categoria && ` · ${c.categoria}`}
                   </span>
                   <span className="mt-0.5 block break-words text-[13px] text-zinc-100">
-                    {c.titulo}
+                    {limpar(c.titulo)}
                   </span>
                 </>
               );

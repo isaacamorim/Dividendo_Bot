@@ -1,123 +1,171 @@
+import { ReactNode } from "react";
 import { Empresa, MetodoPreco } from "@/types/empresa";
 import Card from "@/components/ui/Card";
-import Barra from "./Barra";
-import { brl, corVar, pct, pctSinal } from "./formato";
+import { brl, corVar, pct } from "./formato";
 import { Vazio } from "./Estados";
 
-const METODOS: Record<MetodoPreco, string> = {
-  graham: "Pelo lucro e patrimônio (Graham)",
-  ddm: "Pelos dividendos",
-  pl_justo: "Pelo P/L típico do setor",
-};
+const METODOS: [MetodoPreco, string][] = [
+  ["graham", "Pelo lucro e patrimônio (Graham)"],
+  ["ddm", "Pelos dividendos"],
+  ["pl_justo", "Pelo P/L típico do setor"],
+];
 
-function PrecoJusto({ empresa: e }: { empresa: Empresa }) {
-  const justo = e.valuation?.preco_justo;
-  if (e.preco == null || e.preco <= 0 || justo == null || justo <= 0) {
+const pontoCls = "absolute top-1/2 -translate-x-1/2 -translate-y-1/2";
+
+type Linha = { nome: string; texto: string; forte?: boolean; marca: ReactNode };
+
+/** Todas as referências de preço numa régua só, na mesma escala em R$. */
+export default function PrecoReferencias({ empresa: e }: { empresa: Empresa }) {
+  const preco = e.preco;
+  if (preco == null || preco <= 0) {
     return (
-      <Vazio>O bot não tem dados suficientes para estimar um preço justo para este ativo.</Vazio>
+      <Card titulo="O preço e suas referências">
+        <Vazio>Sem o preço atual, não dá para comparar com as referências.</Vazio>
+      </Card>
     );
   }
-  const upside = e.valuation?.upside ?? (justo / e.preco - 1) * 100;
-  const max = Math.max(e.preco, justo);
-  const metodos = (Object.keys(METODOS) as MetodoPreco[]).flatMap((m) => {
+
+  const { min, max } = e.faixa_52s ?? { min: null, max: null };
+  const temFaixa = min != null && max != null && max > min;
+  const justo = e.valuation?.preco_justo ?? null;
+  const temJusto = justo != null && justo > 0;
+  const pm = e.minha_posicao?.pm ?? null;
+  const metodos = METODOS.flatMap(([m, nome]) => {
     const valor = e.valuation?.metodos?.[m];
-    return valor == null ? [] : [{ nome: METODOS[m], valor }];
+    return valor == null || !temJusto ? [] : [{ nome, valor }];
   });
+
+  const valores = [preco, ...metodos.map((m) => m.valor)];
+  if (temFaixa) valores.push(min, max);
+  if (temJusto) valores.push(justo);
+  if (pm) valores.push(pm);
+  const menor = Math.min(...valores);
+  const amplitude = Math.max(...valores) - menor || 1;
+  // De 2% a 98%, para as marcas das pontas não saírem da régua.
+  const pos = (v: number) => `${2 + ((v - menor) / amplitude) * 96}%`;
+
+  const linhas: Linha[] = [
+    {
+      nome: "Preço atual",
+      texto: brl(preco),
+      forte: true,
+      marca: (
+        <span
+          className={`${pontoCls} h-4 w-4 rounded-full border-2 border-surface-2 bg-brand-500`}
+          style={{ left: pos(preco) }}
+        />
+      ),
+    },
+  ];
+  if (temFaixa) {
+    linhas.push({
+      nome: "Mínima e máxima em 52 semanas",
+      texto: `${brl(min)} a ${brl(max)}`,
+      marca: (
+        <span
+          className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-zinc-500"
+          style={{ left: pos(min), right: `calc(100% - ${pos(max)})` }}
+        />
+      ),
+    });
+  }
+  if (pm) {
+    linhas.push({
+      nome: "Seu preço médio",
+      texto: brl(pm),
+      marca: (
+        <span
+          className={`${pontoCls} h-4 w-1.5 rounded-sm bg-zinc-100`}
+          style={{ left: pos(pm) }}
+        />
+      ),
+    });
+  }
+  if (temJusto) {
+    linhas.push({
+      nome: "Preço justo estimado",
+      texto: brl(justo),
+      forte: true,
+      marca: (
+        <span
+          className={`${pontoCls} h-3.5 w-3.5 rotate-45 rounded-[2px] bg-zinc-100`}
+          style={{ left: pos(justo) }}
+        />
+      ),
+    });
+  }
+  metodos.forEach((m) =>
+    linhas.push({
+      nome: m.nome,
+      texto: brl(m.valor),
+      marca: (
+        <span
+          className={`${pontoCls} h-3 w-3 rounded-full border-2 border-zinc-300 bg-surface-2`}
+          style={{ left: pos(m.valor) }}
+        />
+      ),
+    }),
+  );
+
+  const upside = temJusto ? (e.valuation?.upside ?? (justo / preco - 1) * 100) : null;
+  const altura = temFaixa ? (preco - min) / (max - min) : null;
+
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-zinc-300">
-        {Math.abs(upside) < 0.5 ? (
-          "A estimativa está praticamente igual ao preço atual."
+    <Card titulo="O preço e suas referências">
+      <p className="max-w-3xl text-sm leading-relaxed text-zinc-300">
+        {upside == null ? (
+          "O bot não tem dados suficientes para estimar um preço justo para este ativo."
+        ) : Math.abs(upside) < 0.5 ? (
+          "O preço justo estimado está praticamente igual ao preço atual."
         ) : (
           <>
-            A estimativa está{" "}
+            O preço justo estimado está{" "}
             <strong className={`font-semibold ${corVar(upside)}`}>{pct(Math.abs(upside))}</strong>{" "}
             {upside > 0 ? "acima" : "abaixo"} do preço atual.
           </>
         )}
+        {altura != null &&
+          ` No último ano, o preço de hoje está ${
+            altura >= 0.66
+              ? "mais perto da máxima."
+              : altura <= 0.33
+                ? "mais perto da mínima."
+                : "no meio do caminho entre a mínima e a máxima."
+          }`}
       </p>
-      <Barra rotulo="Preço atual" texto={brl(e.preco)} valor={e.preco} max={max} />
-      <Barra
-        rotulo="Preço justo estimado"
-        texto={brl(justo)}
-        valor={justo}
-        max={max}
-        cor="bg-zinc-400"
-      />
-      {metodos.length > 0 && (
-        <dl className="space-y-1.5 border-t border-line pt-3 text-[13px]">
-          {metodos.map((m) => (
-            <div key={m.nome} className="flex justify-between gap-3">
-              <dt className="text-zinc-400">{m.nome}</dt>
-              <dd className="whitespace-nowrap tabular-nums text-zinc-200">{brl(m.valor)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <p className="text-xs leading-relaxed text-zinc-400">
-        {metodos.length > 1
-          ? "O preço justo é a média ponderada dessas contas."
-          : "Preço justo é uma conta do bot com base em lucro, patrimônio e dividendos."}{" "}
-        É uma estimativa, não uma previsão.
-      </p>
-    </div>
-  );
-}
-
-function Faixa({ empresa: e }: { empresa: Empresa }) {
-  const min = e.faixa_52s?.min;
-  const max = e.faixa_52s?.max;
-  if (e.preco == null || min == null || max == null || max <= min) {
-    return <Vazio>Sem preços suficientes para mostrar a faixa das últimas 52 semanas.</Vazio>;
-  }
-  const pos = Math.min(100, Math.max(0, ((e.preco - min) / (max - min)) * 100));
-  const doTopo = (e.preco / max - 1) * 100;
-  const doFundo = (e.preco / min - 1) * 100;
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-zinc-300">
-        O preço atual, <strong className="font-semibold text-zinc-50">{brl(e.preco)}</strong>, está{" "}
-        {pos >= 66
-          ? "mais perto da máxima do último ano."
-          : pos <= 33
-            ? "mais perto da mínima do último ano."
-            : "no meio da faixa do último ano."}
-      </p>
-      <div className="px-2 pb-1 pt-3" aria-hidden>
-        <div className="relative h-2.5 rounded-full bg-zinc-800">
+      <dl className="mt-4">
+        {linhas.map((l) => (
           <div
-            className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface-2 bg-brand-500"
-            style={{ left: `${pos}%` }}
-          />
-        </div>
-      </div>
-      <dl className="flex justify-between gap-3 text-[13px] tabular-nums">
-        <div>
-          <dt className="text-zinc-400">Mínima</dt>
-          <dd className="font-semibold text-zinc-50">{brl(min)}</dd>
-        </div>
-        <div className="text-right">
-          <dt className="text-zinc-400">Máxima</dt>
-          <dd className="font-semibold text-zinc-50">{brl(max)}</dd>
-        </div>
+            key={l.nome}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 text-[13px] max-sm:pt-2 sm:grid-cols-[230px_minmax(0,1fr)_150px]"
+          >
+            <dt className={l.forte ? "font-semibold text-zinc-50" : "text-zinc-400"}>{l.nome}</dt>
+            <dd
+              className={`text-right tabular-nums sm:order-last ${
+                l.forte ? "font-semibold text-zinc-50" : "text-zinc-200"
+              }`}
+            >
+              {l.texto}
+            </dd>
+            <dd aria-hidden className="relative h-7 max-sm:col-span-2 sm:h-9">
+              <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
+              <span
+                className="absolute inset-y-0 w-px -translate-x-1/2 bg-brand-500/60"
+                style={{ left: pos(preco) }}
+              />
+              {l.marca}
+            </dd>
+          </div>
+        ))}
       </dl>
-      <p className="text-xs leading-relaxed text-zinc-400">
-        {pctSinal(doFundo)} em relação à mínima e {pctSinal(doTopo)} em relação à máxima de 52
-        semanas.
+      <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+        A linha azul marca o preço atual.
+        {temJusto &&
+          (metodos.length > 1
+            ? " O preço justo é a média ponderada das contas em círculo; quanto mais distantes entre si, mais incerta a estimativa."
+            : " Preço justo é uma conta do bot com base em lucro, patrimônio e dividendos.")}
+        {temJusto && " É uma estimativa, não uma previsão."}
       </p>
-    </div>
-  );
-}
-
-export default function PrecoReferencias({ empresa }: { empresa: Empresa }) {
-  return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card titulo="Preço atual e preço justo">
-        <PrecoJusto empresa={empresa} />
-      </Card>
-      <Card titulo="Faixa de 52 semanas">
-        <Faixa empresa={empresa} />
-      </Card>
-    </div>
+    </Card>
   );
 }

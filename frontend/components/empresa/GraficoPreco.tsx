@@ -55,6 +55,20 @@ const TRACO = "5 4";
 const MARGEM = { top: 8, right: 8, left: 0, bottom: 0 };
 const LARGURA_Y = 48;
 
+/** Marcas redondas sem descer de -100%: não existe perda maior que essa. */
+function escalaPct(valores: number[]) {
+  const min = Math.min(...valores);
+  const max = Math.max(...valores);
+  const passo =
+    [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((p) => (max - min) / p <= 5) ??
+    10000;
+  const de = Math.floor(min / passo) * passo;
+  const ate = Math.ceil(max / passo) * passo;
+  const ticks = [];
+  for (let t = de; t <= ate; t += passo) if (t >= -100) ticks.push(t);
+  return { domain: [Math.max(-100, de), ate], ticks };
+}
+
 const Amostra = ({ cor, tracejada = false }: { cor: string; tracejada?: boolean }) => (
   <span
     aria-hidden
@@ -94,9 +108,9 @@ function Alternar({
 
 function Precos({ d }: { d: PrecosResponse }) {
   const [ligadas, setLigadas] = useState<Record<Serie, boolean>>({
-    ma50: true,
-    ma200: true,
-    volume: true,
+    ma50: false,
+    ma200: false,
+    volume: false,
   });
   const tem = (s: Serie) => d.pontos.some((p) => p[s] != null);
   const mostra = (s: Serie) => ligadas[s] && tem(s);
@@ -134,7 +148,7 @@ function Precos({ d }: { d: PrecosResponse }) {
       </div>
 
       <ResponsiveContainer width="100%" height={300}>
-        <ComposedChart data={d.pontos} syncId="preco" margin={MARGEM}>
+        <ComposedChart data={d.pontos} syncId="preco" margin={MARGEM} aria-label="Preço no período">
           <CartesianGrid {...GRADE} />
           <XAxis {...eixoX} />
           <YAxis
@@ -158,7 +172,7 @@ function Precos({ d }: { d: PrecosResponse }) {
             stroke={COR.principal}
             strokeWidth={2}
             fill={COR.principal}
-            fillOpacity={0.08}
+            fillOpacity={0.05}
             connectNulls
             isAnimationActive={false}
           />
@@ -244,7 +258,11 @@ function Comparacao({ d, ticker }: { d: PrecosResponse; ticker: string }) {
         ))}
       </ul>
       <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={dados} margin={MARGEM}>
+        <LineChart
+          data={dados}
+          margin={MARGEM}
+          aria-label={`Variação de ${ticker} e do Ibovespa no período`}
+        >
           <CartesianGrid {...GRADE} />
           <XAxis
             dataKey="data"
@@ -255,7 +273,7 @@ function Comparacao({ d, ticker }: { d: PrecosResponse; ticker: string }) {
           <YAxis
             {...EIXO}
             width={LARGURA_Y}
-            domain={["auto", "auto"]}
+            {...escalaPct(dados.flatMap((p) => [p.ativo ?? 0, p.ibov ?? 0]))}
             tickFormatter={(v: number) => `${num(v, 0)}%`}
           />
           <ReferenceLine y={0} stroke="rgb(var(--navy-500))" />

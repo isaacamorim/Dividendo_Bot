@@ -26,6 +26,9 @@ type Painel = {
   titulo: string;
   series: Serie[];
   linha?: boolean;
+  referencia?: { y: number; texto: string };
+  /** Só na visão por trimestre: por ano, já está no histórico de indicadores. */
+  soTrimestre?: boolean;
   eixo: (v: number) => string;
   valor: (v: number) => string;
 };
@@ -51,6 +54,13 @@ const VISOES: Record<ChaveVisao, Visao> = {
           { chave: "lucro", nome: "Lucro", cor: LARANJA },
         ],
         ...reais,
+      },
+      {
+        titulo: "Margem líquida",
+        series: [{ chave: "margem", nome: "Margem líquida", cor: LARANJA }],
+        linha: true,
+        soTrimestre: true,
+        ...percentual,
       },
     ],
   },
@@ -101,6 +111,7 @@ const VISOES: Record<ChaveVisao, Visao> = {
       {
         titulo: "Payout",
         series: [{ chave: "payout", nome: "Payout", cor: LARANJA }],
+        referencia: { y: 100, texto: "Todo o lucro" },
         ...percentual,
       },
       {
@@ -116,13 +127,26 @@ const temDado = (p: Painel, dados: Linha[]) =>
   p.series.some((s) => dados.some((d) => d[s.chave] != null));
 
 function Grafico({ painel, dados, altura }: { painel: Painel; dados: Linha[]; altura: number }) {
-  const comum = { data: dados, margin: { top: 8, right: 8, left: 0, bottom: 0 } };
+  const comum = { data: dados, "aria-label": painel.titulo, margin: { top: 8, right: 8, left: 0, bottom: 0 } };
   const base = (
     <>
       <CartesianGrid {...GRADE} />
       <XAxis dataKey="rotulo" {...EIXO} minTickGap={10} />
       <YAxis {...EIXO} width={52} tickFormatter={painel.eixo} />
       <ReferenceLine y={0} stroke="rgb(var(--navy-500))" />
+      {painel.referencia && (
+        <ReferenceLine
+          y={painel.referencia.y}
+          stroke={COR.referencia}
+          strokeDasharray="5 4"
+          label={{
+            value: painel.referencia.texto,
+            position: "insideBottomLeft",
+            fontSize: 11,
+            fill: COR.referencia,
+          }}
+        />
+      )}
       <Tooltip
         {...TOOLTIP}
         cursor={painel.linha ? undefined : { fill: "rgb(var(--navy-800))" }}
@@ -204,7 +228,7 @@ export default function ResultadosCard({ d }: { d: BalancosResponse }) {
   }));
   const trimestres: Linha[] = d.trimestres.slice(-12).map((t) => {
     const [ano, tri] = t.trimestre.split("T");
-    return { rotulo: `${tri}T${ano.slice(2)}`, receita: t.receita, lucro: t.lucro };
+    return { rotulo: `${tri}T${ano.slice(2)}`, receita: t.receita, lucro: t.lucro, margem: t.margem_liquida };
   });
 
   const opcoes = (Object.keys(VISOES) as ChaveVisao[]).filter((v) =>
@@ -215,13 +239,15 @@ export default function ResultadosCard({ d }: { d: BalancosResponse }) {
   const visao = VISOES[chave];
   const podeTrimestre = !!visao.trimestral && trimestres.length > 0;
   const dados = podeTrimestre && por === "trimestres" ? trimestres : anos;
-  const paineis = visao.paineis.filter((p) => temDado(p, dados));
+  const paineis = visao.paineis.filter(
+    (p) => temDado(p, dados) && (!p.soTrimestre || dados === trimestres),
+  );
   const ultimo = d.anos[d.anos.length - 1];
 
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="eyebrow">Resultados ao longo do tempo</h3>
+        <h3 className="eyebrow">Balanços da empresa</h3>
         {podeTrimestre && (
           <Segmented
             rotulo="Agrupar resultados"
@@ -246,7 +272,7 @@ export default function ResultadosCard({ d }: { d: BalancosResponse }) {
             key={p.titulo}
             painel={p}
             dados={dados}
-            altura={paineis.length > 1 ? 180 : 280}
+            altura={p.soTrimestre ? 140 : dados === trimestres || paineis.length < 2 ? 280 : 180}
           />
         ))}
       </div>

@@ -1,19 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { Empresa } from "@/types/empresa";
+import { BalancoAtual, Empresa } from "@/types/empresa";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import { brl, brlCompacto, num, pct, pctSinal, VAZIO } from "./formato";
+import { brl, brlCompacto, diaMesAno, num, pct, pctSinal, VAZIO } from "./formato";
 import { Vazio } from "./Estados";
 
 type Item = { nome: string; valor: string; explica: string };
 
 const comX = (v: number | null | undefined) => (v == null ? VAZIO : `${num(v, 1)}x`);
 
-/** Os quatro primeiros são os essenciais; o resto aparece em "Ver todos". */
-function fundamentos(e: Empresa): Item[] {
-  const i = e.indicadores;
+/** Os quatro primeiros são os essenciais; o resto aparece em "Ver todos".
+ *  Com balanço da CVM, o que sai do balanço vem dele, igual ao checklist e ao histórico. */
+function fundamentos(e: Empresa, atual: BalancoAtual | null | undefined): Item[] {
+  const c = atual?.indicadores;
+  const i = c
+    ? {
+        ...e.indicadores,
+        pl: c.pl,
+        pvp: c.pvp,
+        roe: c.roe,
+        payout: c.payout,
+        lpa: c.lpa,
+        divida_ebitda: c.divida_liquida_ebitda,
+      }
+    : e.indicadores;
   const papel = e.tipo === "FII" ? "cota" : "ação";
   const div = e.valuation?.div_estimado;
   return [
@@ -48,7 +60,7 @@ function fundamentos(e: Empresa): Item[] {
       explica: "Parte do lucro distribuída aos sócios. Acima de 100%, pagou mais do que lucrou.",
     },
     {
-      nome: "Dívida / EBITDA",
+      nome: c ? "Dívida líquida / EBITDA" : "Dívida / EBITDA",
       valor: comX(i?.divida_ebitda),
       explica: "Quantos anos de geração de caixa seriam precisos para quitar a dívida.",
     },
@@ -190,19 +202,14 @@ function complementares(e: Empresa): { titulo: string; itens: Item[] }[] {
 
 function Lista({ itens }: { itens: Item[] }) {
   return (
-    <dl className="grid gap-x-8 sm:grid-cols-2">
+    <dl className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
       {itens.map((i) => (
-        <div
-          key={i.nome}
-          className="grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-4 border-t border-line py-3.5"
-        >
-          <dt className="text-sm font-medium text-zinc-100">{i.nome}</dt>
-          <dd className="text-right text-base font-semibold tabular-nums text-zinc-50">
+        <div key={i.nome} className="min-w-0">
+          <dt className="text-[13px] font-medium text-zinc-300">{i.nome}</dt>
+          <dd className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-zinc-50">
             {i.valor}
           </dd>
-          <dd className="col-span-2 mt-1 text-[13px] leading-relaxed text-zinc-400">
-            {i.explica}
-          </dd>
+          <dd className="mt-1 text-xs leading-relaxed text-zinc-400">{i.explica}</dd>
         </div>
       ))}
     </dl>
@@ -211,18 +218,18 @@ function Lista({ itens }: { itens: Item[] }) {
 
 export default function IndicadoresCard({
   empresa,
-  temBalancos,
+  atual,
 }: {
   empresa: Empresa;
   /** Com balanços da CVM, margens, dívida e múltiplos aparecem no histórico, não aqui. */
-  temBalancos: boolean;
+  atual: BalancoAtual | null | undefined;
 }) {
   const [todos, setTodos] = useState(false);
 
   // Em fundos, muito indicador de empresa não se aplica: só entra o que veio preenchido,
   // e P/L e ROE vão para o fim, porque pouco dizem sobre um FII.
   // Nas ações o que falta aparece com travessão, para ficar claro que não há dado.
-  let fund = fundamentos(empresa);
+  let fund = fundamentos(empresa, atual);
   if (empresa.tipo === "FII") {
     const secundario = (i: Item) => (i.nome === "P/L" || i.nome === "ROE" ? 1 : 0);
     fund = fund
@@ -230,7 +237,7 @@ export default function IndicadoresCard({
       .sort((a, b) => secundario(a) - secundario(b));
   }
   const grupos = [
-    ...complementares(empresa).filter((g) => !temBalancos || g.titulo === TAMANHO),
+    ...complementares(empresa).filter((g) => !atual || g.titulo === TAMANHO),
     { titulo: "Comportamento do preço", itens: tecnicos(empresa) },
   ]
     .map((g) => ({ ...g, itens: g.itens.filter((i) => i.valor !== VAZIO) }))
@@ -251,15 +258,21 @@ export default function IndicadoresCard({
         <Lista itens={todos ? fund : fund.slice(0, 4)} />
         {todos &&
           grupos.map((g) => (
-            <section key={g.titulo}>
+            <section key={g.titulo} className="border-t border-line pt-5">
               <h3 className="eyebrow mb-3">{g.titulo}</h3>
               <Lista itens={g.itens} />
             </section>
           ))}
       </div>
+      {atual && (
+        <p className="mt-5 text-xs leading-relaxed text-zinc-400">
+          P/L, P/VP, ROE, payout, dívida e lucro por ação usam os balanços entregues à CVM, nos 12
+          meses até {diaMesAno(atual.fim)}.
+        </p>
+      )}
       {temMais && (
         <Button
-          className="mt-3 w-full sm:w-auto"
+          className="mt-4 w-full sm:w-auto"
           aria-expanded={todos}
           aria-controls="lista-indicadores"
           onClick={() => setTodos(!todos)}
