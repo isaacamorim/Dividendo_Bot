@@ -42,3 +42,16 @@ export function Avisos({ avisos }: { avisos: string[] | null | undefined }) {
     </ul>
   );
 }
+
+const resumoCls =
+  "flex min-h-[44px] w-fit cursor-pointer items-center text-[13px] font-medium text-brand-300 underline-offset-4 hover:underline sm:min-h-[32px]";
+
+/** Conteúdo de consulta, fechado até a pessoa pedir. */
+export function Recolhido({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <details>
+      <summary className={resumoCls}>{titulo}</summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}

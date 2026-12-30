@@ -41,6 +41,30 @@ const Amostra = ({ cor, traco }: { cor: string; traco?: string }) => (
   </svg>
 );
 
+/** A resposta em uma frase, antes do gráfico. */
+function Resumo({ d }: { d: ComparacaoResponse }) {
+  const [empresa, ...outras] = d.series;
+  if (empresa.valor_final_1000 == null) return null;
+  const citadas = ["CDI", "IPCA"].flatMap((c) =>
+    outras.filter((s) => s.codigo === c && s.valor_final_1000 != null),
+  );
+  return (
+    <p className="text-sm leading-relaxed text-zinc-300">
+      R$ 1.000 em {empresa.nome} teriam virado{" "}
+      <strong className="text-base font-semibold text-zinc-50">
+        {brl(empresa.valor_final_1000)}
+      </strong>
+      .
+      {citadas.map((s) => (
+        <span key={s.codigo}>
+          {" "}
+          {s.codigo === "CDI" ? "No CDI" : "Só acompanhando a inflação"}, {brl(s.valor_final_1000)}.
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function Conteudo({ d, fii }: { d: ComparacaoResponse; fii: boolean }) {
   const empresa = d.series[0].codigo;
   const [ligadas, setLigadas] = useState<string[]>(["CDI", "IPCA", fii ? "IFIX" : "IBOV"]);
@@ -73,7 +97,11 @@ function Conteudo({ d, fii }: { d: ComparacaoResponse; fii: boolean }) {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
       <div className="min-w-0">
         <ResponsiveContainer width="100%" height={340}>
-          <LineChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart
+            data={dados}
+            aria-label="Quanto R$ 1.000 teriam virado ao longo do tempo"
+            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          >
             <CartesianGrid {...GRADE} />
             <XAxis dataKey="data" {...EIXO} tickFormatter={mesAno} minTickGap={36} />
             <YAxis {...EIXO} width={48} domain={["auto", "auto"]} tickFormatter={compacto} />
@@ -188,6 +216,7 @@ export default function ComparacaoCard({ ticker, fii }: { ticker: string; fii: b
           aria-busy={carregando}
           className={`space-y-4 transition-opacity ${carregando ? "opacity-50" : ""}`}
         >
+          <Resumo d={dados} />
           <Conteudo d={dados} fii={fii} />
           <p className="text-xs leading-relaxed text-zinc-400">
             Simulação de uma aplicação única em {diaMesAno(dados.inicio)}, com dividendos

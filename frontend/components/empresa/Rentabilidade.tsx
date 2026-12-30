@@ -14,7 +14,7 @@ export default function Rentabilidade({ valores }: { valores: Empresa["rentabili
   if (!valores || JANELAS.every(([j]) => valores[j] == null)) return null;
   return (
     <section>
-      <h2 className="eyebrow mb-3">Rentabilidade com dividendos</h2>
+      <h3 className="eyebrow mb-3">Rentabilidade com dividendos</h3>
       <MetricGrid
         colunas="grid-cols-2 min-[360px]:grid-cols-3 sm:grid-cols-5"
         itens={JANELAS.map(([j, label]) => ({

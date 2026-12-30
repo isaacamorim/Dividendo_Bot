@@ -94,7 +94,7 @@ export function Sobre({ sobre: s }: { sobre: BalancosResponse["sobre"] }) {
   ].filter((i) => i.valor);
   if (!itens.length) return null;
   return (
-    <Card titulo="Sobre a empresa">
+    <Card titulo="Dados gerais">
       <dl className="text-[13px]">
         {itens.map((i) => (
           <div
