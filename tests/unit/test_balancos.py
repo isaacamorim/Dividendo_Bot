@@ -191,3 +191,87 @@ def test_ler_comunicados():
     r = b.ler_ipe(corpo.getvalue(), {"A"})
     assert [(c["data"], c["categoria"]) for c in r["A"]] == [
         ("2026-01-05", "Aviso aos Acionistas"), ("2026-01-02", "Fato Relevante")] and list(r) == ["A"]
+
+
+# ── Atualização automática ───────────────────────────────────────────────────
+
+def _empresas(n=300, atual="2026-09-30", **troca):
+    ano = {**dict.fromkeys(cvm.CAMPOS_ANO, 100), **troca}
+    return {f"E{i:03}": {"cnpj": str(i), "acionistas": [["Dono", 1, 1, 1]],
+                         "anos": {"2025-12-31": [ano[c] for c in cvm.CAMPOS_ANO]},
+                         "tri": {"2026-09-30": [1] * len(cvm.CAMPOS_TRI)},
+                         "atual": [atual, []]} for i in range(n)}
+
+
+def test_conferir_aceita_o_normal():
+    antigo = _empresas(atual="2026-06-30")
+    assert cvm.conferir(_empresas(), antigo) is None
+    assert cvm.conferir(_empresas(), {}) is None                      # primeira vez
+    novo = _empresas()
+    novo["E001"]["anos"]["2025-12-31"][0] = 999                       # uma republicou
+    assert cvm.conferir(novo, antigo) is None
+
+
+@pytest.mark.parametrize("novo,motivo", [
+    (_empresas(200), "só 200 empresas"), (_empresas(280), "só 280 empresas"),
+    (_empresas(atual="2025-12-31"), "balanço mais antigo"),
+    (_empresas(depreciacao=None), "depreciacao (anos) sumiu"),
+    (_empresas(receita=100000), "receita (anos) mudou"),
+    ({k: {**v, "acionistas": []} for k, v in _empresas().items()}, "perderam os acionistas"),
+])
+def test_conferir_recusa_arquivo_estranho(novo, motivo):
+    assert motivo in cvm.conferir(novo, _empresas())
+
+
+def test_cadastro_do_ano_novo_so_completa():
+    junto = cvm.juntar_cadastros([
+        {"A": {"free_float": 10.0, "acionistas": [["X"]]}, "B": {"free_float": 5.0}},
+        {"A": {"free_float": 20.0, "acionistas": [], "segmento": None}}])
+    assert junto == {"A": {"free_float": 20.0, "acionistas": [["X"]]}, "B": {"free_float": 5.0}}
+
+
+@pytest.fixture
+def arquivos(tmp_path, monkeypatch):
+    projeto, servidor = tmp_path / "projeto.json", tmp_path / "servidor.json"
+    monkeypatch.setattr(b, "_ARQUIVO", str(projeto))
+    monkeypatch.setattr(b, "_ATUALIZADO", str(servidor))
+
+    def escrever(arquivo, dia, marca):
+        arquivo.write_text(f'{{"gerado_em": "{dia}", "empresas": {{"{marca}": 1}}}}', "utf-8")
+    return projeto, servidor, escrever
+
+
+def test_vale_o_arquivo_mais_novo_sem_reiniciar(arquivos):
+    projeto, servidor, escrever = arquivos
+    escrever(projeto, "2026-12-29", "P")
+    assert list(b._base()["empresas"]) == ["P"]
+    escrever(servidor, "2027-01-05", "S")
+    assert list(b._base()["empresas"]) == ["S"]
+    servidor.write_text("quebrado", "utf-8")
+    assert list(b._base()["empresas"]) == ["P"]
+    escrever(servidor, "2026-01-01", "VELHO")                         # deploy trouxe um mais novo
+    os.utime(servidor, (1, 1))
+    assert list(b._base()["empresas"]) == ["P"]
+
+
+def test_atualiza_uma_vez_por_semana_e_avisa_se_falhar(arquivos, monkeypatch):
+    from backend.services import email_service
+    projeto, _, escrever = arquivos
+    escrever(projeto, "2027-01-01", "P")
+    chamadas, avisos = [], []
+
+    def rodar(codigo):
+        def run(comando, **k):
+            chamadas.append(comando)
+            return b.subprocess.CompletedProcess(comando, codigo, "ok", "motivo X")
+        monkeypatch.setattr(b.subprocess, "run", run)
+    monkeypatch.setattr(email_service, "avisar_uma_vez_por_dia", lambda *a: avisos.append(a))
+
+    rodar(0)
+    assert b.atualizar_se_preciso(date(2027, 1, 7)) is False and not chamadas
+    assert b.atualizar_se_preciso(date(2027, 1, 8)) is True
+    assert chamadas[0][-4:] == ["--destino", b._ATUALIZADO, "--processos", "1"]
+    rodar(1)
+    assert b.atualizar_se_preciso(date(2027, 1, 9)) is False and not avisos
+    assert b.atualizar_se_preciso(date(2027, 1, 15)) is False
+    assert "14 dias" in avisos[0][2] and "motivo X" in avisos[0][2]
