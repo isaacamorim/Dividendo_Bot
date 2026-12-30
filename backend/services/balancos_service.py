@@ -57,13 +57,20 @@ def _ler(caminho: str) -> dict:
 
 @lru_cache(maxsize=1)
 def _mais_novo(marcas: tuple) -> dict:
-    """`marcas` = (caminho, data de modificação): arquivo trocado, nova leitura."""
+    """`marcas` = (caminho, marca do arquivo): arquivo trocado, nova leitura."""
     return max((_ler(c) for c, _ in marcas), key=lambda d: d["gerado_em"] or "")
 
 
+def _marca(caminho: str) -> tuple | None:
+    try:
+        st = os.stat(caminho)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size, st.st_ino         # só a data não basta: pode empatar
+
+
 def _base() -> dict:
-    return _mais_novo(tuple((c, os.path.getmtime(c) if os.path.exists(c) else None)
-                            for c in (_ATUALIZADO, _ARQUIVO)))
+    return _mais_novo(tuple((c, _marca(c)) for c in (_ATUALIZADO, _ARQUIVO)))
 
 
 def atualizar_se_preciso(hoje: date | None = None) -> bool:
