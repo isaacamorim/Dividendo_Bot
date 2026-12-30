@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { HistoricoPonto } from "@/types";
+import { nomeSinal } from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import { COR, EIXO, GRADE, TOOLTIP } from "@/components/ui/grafico";
 
@@ -39,7 +40,7 @@ export default function ScoreChart({ serie }: { serie: HistoricoPonto[] }) {
           <Tooltip
             {...TOOLTIP}
             formatter={(value, _name, item) => [
-              `${value} (${(item as { payload: { sinal: string } }).payload.sinal})`,
+              `${value} (${nomeSinal((item as { payload: { sinal: string } }).payload.sinal)})`,
               "Score",
             ]}
           />

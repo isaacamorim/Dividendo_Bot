@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { HistoricoPonto, HistoricoResponse } from "@/types";
 import { useApi } from "@/hooks/useApi";
-import { SinalBadge } from "@/components/ui/Badge";
+import { nomeSinal, SinalBadge } from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import Segmented from "@/components/ui/Segmented";
 import { COR, EIXO, GRADE, TOOLTIP } from "@/components/ui/grafico";
@@ -37,7 +37,7 @@ function FaixaSinais({ serie }: { serie: HistoricoPonto[] }) {
         {serie.map((p) => (
           <span
             key={p.data}
-            title={`${diaMesAno(p.data)}: ${p.sinal}`}
+            title={`${diaMesAno(p.data)}: ${nomeSinal(p.sinal)}`}
             className={`flex-1 ${SINAIS.find(([s]) => s === p.sinal)?.[1] ?? "bg-zinc-600"}`}
           />
         ))}
@@ -96,7 +96,7 @@ function Conteudo({ serie, agora }: { serie: HistoricoPonto[]; agora: boolean })
             {...TOOLTIP}
             labelFormatter={(d) => diaMesAno(String(d))}
             formatter={(v, _n, item) => [
-              `${num(Number(v), 1)} (${(item as { payload: HistoricoPonto }).payload.sinal})`,
+              `${num(Number(v), 1)} (${nomeSinal((item as { payload: HistoricoPonto }).payload.sinal)})`,
               "Nota",
             ]}
           />
