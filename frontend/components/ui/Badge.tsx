@@ -19,6 +19,14 @@ export default function Badge({ tom = "neutral", children }: { tom?: Tom; childr
   );
 }
 
+/** Como o sinal aparece na tela. Os códigos em inglês são os da API e do banco. */
+const SINAIS: Record<string, string> = { BUY: "Positivo", HOLD: "Neutro", SELL: "Negativo" };
+export const nomeSinal = (sinal: string) => SINAIS[sinal] ?? sinal;
+
 export function SinalBadge({ sinal }: { sinal: string }) {
-  return <Badge tom={sinal === "BUY" ? "up" : sinal === "SELL" ? "down" : "wait"}>{sinal}</Badge>;
+  return (
+    <Badge tom={sinal === "BUY" ? "up" : sinal === "SELL" ? "down" : "wait"}>
+      {nomeSinal(sinal)}
+    </Badge>
+  );
 }

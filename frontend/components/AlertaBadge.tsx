@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alerta, AlertasResponse } from "@/types";
 import { Ticker } from "@/components/AtivoLogo";
-import Badge, { Tom } from "@/components/ui/Badge";
+import Badge, { nomeSinal, Tom } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 
@@ -19,11 +19,18 @@ const tomTipo = (tipo: string): Tom => {
 
 const rotuloTipo = (tipo: string) =>
   ({
-    NOVO_BUY: "NOVO BUY",
-    SAIU_BUY: "SAIU DO BUY",
+    NOVO_BUY: "SINAL POSITIVO",
+    SAIU_BUY: "DEIXOU DE SER POSITIVO",
     STOP_LOSS: "STOP LOSS",
     TAKE_PROFIT: "TAKE PROFIT",
   })[tipo] ?? tipo;
+
+// O texto do alerta vem pronto da API (e do banco, nos antigos) com os códigos em inglês.
+const traduzir = (mensagem: string) =>
+  mensagem
+    .replace("entrou em BUY", "entrou em sinal positivo")
+    .replace("saiu de BUY", "saiu do sinal positivo")
+    .replace(/\b(BUY|HOLD|SELL)\b/g, (s) => nomeSinal(s).toLowerCase());
 
 const horario = (iso: string) => {
   const d = new Date(iso);
@@ -140,7 +147,7 @@ export default function AlertaBadge() {
                           {horario(a.created_at)}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-sm text-zinc-300">{a.mensagem}</p>
+                      <p className="mt-1.5 text-sm text-zinc-300">{traduzir(a.mensagem)}</p>
                     </li>
                   ))}
                 </ul>

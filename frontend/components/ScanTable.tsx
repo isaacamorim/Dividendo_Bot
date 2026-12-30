@@ -69,10 +69,10 @@ export default function ScanTable({ resultados }: { resultados: AtivoResult[] })
         valor={filtro}
         onChange={setFiltro}
         opcoes={[
-          ["TODOS", "TODOS"],
-          ["BUY", "BUY"],
-          ["HOLD", "HOLD"],
-          ["SELL", "SELL"],
+          ["TODOS", "Todos"],
+          ["BUY", "Positivo"],
+          ["HOLD", "Neutro"],
+          ["SELL", "Negativo"],
         ]}
         className="mb-3"
       />

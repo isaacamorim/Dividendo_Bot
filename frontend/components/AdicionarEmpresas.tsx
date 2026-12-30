@@ -3,6 +3,7 @@
 import { ClipboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AtivoLogo from "@/components/AtivoLogo";
+import { nomeSinal } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
@@ -74,7 +75,7 @@ function textoAnalise(i: ItemLote): string | null {
     case "analisando":
       return "Analisando...";
     case "pronta":
-      return `Análise pronta${i.sinal ? `: ${i.sinal}` : ""}${
+      return `Análise pronta${i.sinal ? `: sinal ${nomeSinal(i.sinal).toLowerCase()}` : ""}${
         i.score != null ? `, score ${i.score.toFixed(1)}` : ""
       }`;
     case "sem_dados":
